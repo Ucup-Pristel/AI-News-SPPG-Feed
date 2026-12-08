@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "$0")/../.."
+
+build_root=".figma/make/.build"
+database="$build_root/preview.sqlite3"
+release="$build_root/release"
+dist=".figma/make/dist"
+
+rm -rf "$build_root" "$dist"
+mkdir -p "$build_root"
+
+PYTHONPATH=src python3 - "$database" <<'PY'
+import sys
+
+from ai_news_sppg.curation import load
+from ai_news_sppg.storage import Store
+
+store = Store(sys.argv[1])
+try:
+    for record in load("examples/cimahi_mbg_2026_curation.json"):
+        article_id = store.ingest(record, record["source_id"])
+        store.classify(article_id, "relevant", record["evidence_references"])
+        store.approve(article_id)
+finally:
+    store.close()
+PY
+
+PYTHONPATH=src python3 -m ai_news_sppg publish \
+  --db "$database" \
+  --output "$release" \
+  --as-of "2026-03-10T00:00:00+00:00"
+PYTHONPATH=src python3 -m ai_news_sppg stage \
+  --input "$release" \
+  --output "$dist"

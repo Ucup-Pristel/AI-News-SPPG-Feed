@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "$0")/../.."
+.figma/make/build-static
+[[ -d ".figma/make/dist" ]] || {
+  echo "Expected build output at .figma/make/dist" >&2
+  exit 1
+}
+figma make deploy --build-dir ".figma/make/dist"
