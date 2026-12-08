@@ -1,0 +1,23 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ai-news-sppg"
+version = "0.1.0"
+description = "AI News SPPG project foundation"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+ai-news-sppg = "ai_news_sppg.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ai_news_sppg"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

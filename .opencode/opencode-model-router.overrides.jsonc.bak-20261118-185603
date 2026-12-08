@@ -1,0 +1,50 @@
+{
+  "activePreset": "sppg-goat",
+  "presets": {
+    "sppg-goat": {
+      "fast": {
+        "model": "opencode/deepseek-v4.1-flash-free",
+        "costRatio": 1,
+        "readOnly": true
+      },
+      "medium": {
+        "model": "9router/cx/gpt-6-luna",
+        "costRatio": 5
+      },
+      "heavy": {
+        "model": "9router/ag/gemini-4-carbon-medium",
+        "costRatio": 20
+      }
+    }
+  },
+  "routing": {
+    "engine": "shadow"
+  },
+  "enforcement": {
+    "mode": "enforced",
+    "verify": {
+      "require": "whenDoDPresent",
+      "requireExplicitDoD": true,
+      "minGraderTier": "medium",
+      "strictUnverifiable": true,
+      "gateBudgetMs": 180000
+    },
+    "escalate": {
+      "ladder": [
+        "fast",
+        "medium",
+        "heavy"
+      ],
+      "maxAttemptsPerTier": 0,
+      "maxTotalAttempts": 3,
+      "effortBump": false,
+      "variantSteps": "none",
+      "costCeiling": {
+        "multiple": 30
+      }
+    }
+  },
+  "experimental": {
+    "verifiedDelegateTool": true
+  }
+}

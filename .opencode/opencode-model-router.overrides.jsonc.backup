@@ -1,0 +1,26 @@
+{
+  "activePreset": "sppg-goat",
+  "presets": {
+    "sppg-goat": {
+      "fast": {
+        "model": "opencode/deepseek-v4.1-flash-free",
+        "costRatio": 1,
+        "readOnly": true
+      },
+      "medium": {
+        "model": "sennastore/claude-sonnet-5",
+        "costRatio": 5
+      },
+      "heavy": {
+        "model": "sennastore/claude-opus-5-5",
+        "costRatio": 20
+      }
+    }
+  },
+  "routing": {
+    "engine": "shadow"
+  },
+  "enforcement": {
+    "mode": "advisory"
+  }
+}
