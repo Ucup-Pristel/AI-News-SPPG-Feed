@@ -163,11 +163,14 @@ def refresh(store, blocklist=None):
     counts = {"auto_approved": 0, "blocked": 0, "retracted": 0}
     for row in store.rows():
         status = row.get("review_status")
+        result = classify(Article(row.get("title") or "", row.get("url") or "", row.get("summary") or ""))
         if row.get("discovery_method") == MANUAL:
+            # A curator decided on this record; only the display location is derived from its title.
+            store.set_fields(row["id"], location_region=result.region, location_district=result.district,
+                             location_label=result.location_label)
             if blocklist.blocks(row):
                 counts["blocked"] += 1
             continue
-        result = classify(Article(row.get("title") or "", row.get("url") or "", row.get("summary") or ""))
         store.classify(row["id"], result.decision, result.evidence, reasons=result.reasons)
         fields = {"location_region": result.region, "location_district": result.district,
                   "location_label": result.location_label}

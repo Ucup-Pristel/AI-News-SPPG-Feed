@@ -1,71 +1,134 @@
-# AI-News-SPPG
+# AI-News SPPG Feed
 
-Offline-first local SQLite news intake. Publish creates local static releases only; no deployment, workflow, or scheduler enabled.
+Pemantau berita otomatis untuk dugaan/kejadian keracunan yang berkaitan dengan program Makan Bergizi Gratis (MBG) di **Bandung Raya** (Kota Bandung, Kabupaten Bandung, Kabupaten Bandung Barat, Kota Cimahi, Kabupaten Sumedang). Hasilnya diterbitkan sebagai feed JSON statis di GitHub Pages dan ditampilkan di bagian "Berita terkini" pada [sigma-b.live](https://www.sigma-b.live/) (repo frontend: [nrvaa/tpbw](https://github.com/nrvaa/tpbw)).
 
-## Install
-Requires Python 3.12+, `uv`, no network. Run `uv sync --offline`, or `pip install -e . --no-index` in existing environment.
+Feed publik: `https://ucup-pristel.github.io/AI-News-SPPG-Feed/manifest.json`
 
-## Offline demo
-```sh
-uv run python -m ai_news_sppg run --offline-fixture tests/fixtures/synthetic_rss.xml --db demo.sqlite3 --output demo.json
-uv run python -m ai_news_sppg stats --db demo.sqlite3
-uv run python -m ai_news_sppg approve ID_FROM_STATS_OR_DB --db demo.sqlite3
-uv run python -m ai_news_sppg export --db demo.sqlite3 --output demo.json
+## Cara kerja
+
+```text
+GitHub Actions (tiap 3 jam)
+  -> ambil RSS: Bing News (pencarian lintas media), ANTARA Jabar, detikJabar, Tribun Jabar
+  -> normalisasi URL, buang parameter pelacak, gabungkan artikel yang sama dari beberapa sumber
+  -> classifier: isu MBG + gangguan kesehatan + lokasi kejadian di Bandung Raya
+  -> publikasi otomatis untuk yang lolos aturan ketat; kelompokkan artikel per insiden
+  -> rilis immutable releases/<id>/top5.json + manifest.json + status.json
+  -> deploy ke GitHub Pages; state disimpan di branch `data`
+Website sigma-b.live mengambil manifest saat halaman dibuka (tanpa redeploy website).
 ```
 
-Commands: `run`, `export`, `publish`, `top5`, `stats`, `approve ID`, `reject ID`, `backfill`, and `discover`. `publish` accepts `--db`, `--output`, optional `--as-of`, `--days`, and `--dry-run`; it writes no external service. `--dry-run` writes nothing. Invalid arguments return nonzero.
+## Kebijakan publikasi
 
-## Local release
-## GitHub Pages staging
-Publish, then stage only public artifacts: `uv run python -m ai_news_sppg publish --db data/news.sqlite3 --output /tmp/release` and `uv run python -m ai_news_sppg stage --input /tmp/release --output /tmp/opencode/s07-pages`. Copy staging output manually through GitHub UI or file copy to separate Pages repository/branch. No push/deploy/scheduler. Manifest rollback keeps immutable releases.
-```sh
-uv run python -m ai_news_sppg publish --db demo.sqlite3 --output site
-sha256sum site/releases/*/top5.json site/manifest.json
+Publikasi **otomatis penuh, tanpa antrean review** (keputusan proyek Desember 2026). Karena tidak ada manusia di tengah, aturan `relevant` sengaja ketat:
+
+1. Menyebut program (MBG, makan bergizi gratis, SPPG).
+2. Menyebut gangguan kesehatan (keracunan, mual, muntah, diare, dirawat, dilarikan ke RS, KLB, dll.).
+3. Menyebut lokasi kejadian di Bandung Raya (nama kab/kota atau salah satu dari 106 kecamatan menurut Kepmendagri 2025) dan **tidak** menyebut lokasi di luar Bandung Raya. Lokasi kantor media/dateline ("BANDUNG, KOMPAS.com") tidak dihitung.
+4. Bukan berita pencegahan, kebijakan, atau riset tanpa korban.
+
+Yang tidak lolos berstatus `uncertain` (disimpan untuk audit, **tidak pernah** tampil) atau `irrelevant` (tidak disimpan). Contoh yang sengaja ditolak: kasus di Cirebon yang ditulis media berbasis Bandung, berita yang menyebut Bandung Barat dan Pati sekaligus, "Cisarua" tanpa keterangan kabupaten (ada Cisarua di Bogor), berita pencegahan "Cegah keracunan MBG, Pemkot Bandung ...".
+
+Label status di kartu ditentukan dari kata-kata judul/lede dan tidak pernah lebih tinggi dari "dalam penyelidikan":
+
+| `status` | Arti |
+|---|---|
+| `reported` | Dilaporkan media |
+| `suspected` | Media menyebut dugaan/diduga |
+| `under_investigation` | Ada pemeriksaan sampel/lab/penyelidikan |
+| `confirmed` | Hanya lewat kurasi manual dari sumber resmi |
+
+Feed hanya memuat judul, nama media, tanggal, lokasi, dan tautan ke artikel asli. Feed tidak menyimpulkan penyebab dan tidak mengaitkan berita dengan titik SPPG tertentu.
+
+### Menyembunyikan berita yang keliru
+
+Edit `config/blocklist.json` di branch `main` (bisa lewat web GitHub), lalu jalankan workflow secara manual atau tunggu run berikutnya:
+
+```json
+{"entries": [{"url": "https://media.example/berita-yang-salah", "reason": "lokasi kejadian ternyata di Garut"}]}
 ```
-Layout: `site/manifest.json` points to immutable `site/releases/<id>/top5.json`. Frontend caches manifest briefly, then caches release by ID indefinitely. Rollback replaces manifest with prior known-good pointer; old releases remain available. GitHub Pages fits public static cards. Use private R2 or private repository for restricted distribution. No deploy, workflow, or scheduler is enabled.
 
-## Rolling Top 5
-`top5` exports five newest approved, relevant articles published within 365 days. Cutoff inclusive. Use `--days N`, `--as-of ISO-8601`, or `export --top5`. Ranking uses publication timestamp. Same non-null `incident_key` keeps newest only; null/different keys stay separate. No records deleted. Default output: `approved.json`.
+## Setup sekali di GitHub
 
-Top5 JSON card contract: `url` and `source_url` are clickable external publisher destinations (`target="_blank"`, `rel="noopener"`); no internal TPBW page. `image_url: null` uses frontend fallback. Aggregator/citation metadata only; never re-use article body.
+1. Merge branch ini ke `main` (jadwal cron hanya berjalan dari branch default).
+2. **Settings > Pages > Build and deployment > Source: GitHub Actions.**
+3. **Actions > Monitor berita MBG Bandung Raya > Run workflow** untuk run pertama. Run ini membuat branch `data` dan menerbitkan feed.
+4. Cek `https://ucup-pristel.github.io/AI-News-SPPG-Feed/` (daftar sederhana) dan `.../status.json` (kesehatan sumber).
 
-```sh
-uv run python -m ai_news_sppg top5 --db demo.sqlite3 --output top5.json --as-of 2026-01-01T00:00:00+00:00
-uv run python -m ai_news_sppg export --db demo.sqlite3 --top5 --output top5.json
+GitHub mengirim email bila workflow gagal, termasuk bila semua sumber tidak bisa diakses. Di repo publik, GitHub menonaktifkan workflow terjadwal setelah 60 hari tanpa aktivitas repo; bila ada email pemberitahuan itu, aktifkan lagi lewat tab Actions.
+
+## Kontrak feed
+
+`manifest.json` menunjuk rilis immutable dan menyimpan SHA-256-nya:
+
+```json
+{"release": "releases/<id>/top5.json", "sha256": "<sha256 isi rilis>"}
 ```
 
-Offline backfill replays only caller-supplied captured/permitted feed data. It cannot verify local-file provenance or discover a full historic archive. Live monitoring remains separate. No fabricated historic discovery:
-```sh
-uv run python -m ai_news_sppg backfill --db demo.sqlite3 --offline-fixture tests/fixtures/synthetic_rss.xml
+Rilis (`schema_version` `1.1`, maksimal 5 insiden terbaru dalam 365 hari, terbaru di atas):
+
+```json
+{
+  "schema_version": "1.1",
+  "generated_at": "ISO-8601",
+  "articles": [{
+    "title": "Judul dari media",
+    "publisher": "Nama media",
+    "published": "ISO-8601",
+    "url": "https://media/artikel",
+    "source_url": "https://media/artikel",
+    "image_url": null,
+    "status": "suspected",
+    "location": "Cipongkor, Kab. Bandung Barat",
+    "supporting_sources": [{"url": "...", "publisher": "...", "published": "..."}]
+  }]
+}
 ```
 
-## Config
-CLI reads process environment, not `.env` files. `SPPG_DB` defaults `sppg.sqlite3`; `SPPG_OUTPUT` defaults `approved.json`; `LLM_PROVIDER` optional. Missing credentials, unavailable provider, invalid JSON deterministically fall back local. No credentials needed offline.
+Rilis baru hanya dibuat bila isi kartu berubah. Rilis lama tetap dilayani sehingga klien yang menyimpan manifest lama tidak mendapat 404. `status.json` berisi waktu pemeriksaan terakhir dan status tiap sumber.
 
-## Manual curation
-`curate` validates official metadata only; it never approves or exports. Review explicitly, then export:
+## Pengembangan lokal
+
+Butuh Python 3.12+ dan [uv](https://docs.astral.sh/uv/). Tidak ada dependency runtime di luar standard library.
+
 ```sh
-uv run python -m ai_news_sppg curate --file examples/cimahi_mbg_2026_curation.json --db curation.sqlite3
-uv run python -m ai_news_sppg approve ARTICLE_ID --db curation.sqlite3
-uv run python -m ai_news_sppg top5 --db curation.sqlite3 --output top5.json
+uv sync --extra dev
+uv run pytest -q
+uv run python -m ai_news_sppg doctor --sources config/sources.json --blocklist config/blocklist.json
 ```
-Evidence records suspected MBG poisoning, not confirmed causation or liability. Metadata may be reused for review, not copied article body; human confirmation remains required.
 
-## JSON contract
-Output: `{"schema_version": "1.0", "generated_at": ISO-8601, "articles": [...]}`. Article fields: `id`, `title`, `url`, `source_url`, `evidence`, `incident_status`, `sppg_candidate`, `sppg_candidate_id`, `latitude`, `longitude`. Candidate ID and coordinates may be JSON `null`. Pending/rejected excluded; explicit approval included. Output writes atomically.
+Simulasi satu siklus dari fixture (tanpa jaringan):
 
-## Safety, limits, integration
-Evidence and collection errors stay in SQLite; existing records survive failures. Human approval required. Fixtures synthetic only. Parser supports RSS/Atom; classifier heuristic, not fact verification. Map approved `sppg_candidate_id` to trusted TPBW static snapshot with version/provenance; validate IDs and coordinates; never infer identity from name alone.
-
-## Source policy and live collection
-ANTARA RSS intake stores metadata only: pubDate, title, link, publisher/source ID, and bounded HTML-stripped summary. No full article fetch. Relevance filters screen relevance only; human approval remains required. Tests never call live hosts; captured metadata fixtures only. Synthetic/test-only records and `.invalid` URLs never enter public export, even after approval.
-
-Discovery is metadata-only and never auto-approves or exports records. Use an enabled temporary source JSON with `id: "antara-search"`, `access_type: "search"`, and `url`; pass it with `--sources`. Exact command:
 ```sh
-uv run python -m ai_news_sppg discover --live --source antara-search --query 'keracunan MBG Cimahi' --pages 2 --days 365 --db discovery.sqlite3 --sources sources.json
+uv run python -m ai_news_sppg backfill --db demo.sqlite3 --offline-fixture tests/fixtures/publisher_rss.xml --source contoh --days 3650
+uv run python -m ai_news_sppg publish --db demo.sqlite3 --output site --blocklist config/blocklist.json
+uv run python -m ai_news_sppg stage --input site --output _site
+python3 -m http.server --directory _site 8000
 ```
-Output reports found, stored, skipped dates, irrelevant, uncertain, and bounded fetch error counts. Provenance stores method, query, listing URL, and observation time. Relevant and uncertain rows remain pending until manual approval; export only includes explicitly approved rows. Publisher/search results may omit articles, dates, or stable URLs and do not establish truth.
 
-Future GitHub Actions may test pinned fixtures and upload artifacts. No scheduled workflow, crawl, credentials, or push is enabled.
-Public cards expose images only when publisher-provided RSS media has permitted `http(s)` provenance. Manually curated cards default to no image (`null`).
-R2 manual fallback: build with `uv build --offline`, stage `site/`, upload `releases/<id>/top5.json` first, verify SHA-256, then upload `manifest.json` last with `no-cache, must-revalidate`; cache release IDs long-term. Keep prior manifest for rollback. On failure, restore prior manifest and retry; never delete releases or purge immutable release cache.
+Satu siklus live persis seperti di Actions (butuh internet):
+
+```sh
+mkdir -p state && scripts/run-monitor.sh state _site
+```
+
+## Perintah CLI
+
+| Perintah | Fungsi |
+|---|---|
+| `monitor --live` | Ambil semua sumber aktif, klasifikasi, terapkan kebijakan publikasi, tulis `--status-output` |
+| `backfill --offline-fixture F` | Sama dengan `monitor`, tetapi dari file RSS/Atom lokal |
+| `publish` | Buat rilis immutable + manifest (`--blocklist` dihormati) |
+| `stage` | Siapkan direktori GitHub Pages (semua rilis utuh + `index.html`) |
+| `state-export` / `state-import` | Simpan/muat state JSON Lines (dipakai branch `data`) |
+| `doctor` | Periksa Python, konfigurasi sumber, blocklist, database |
+| `curate --file F` | Masukkan metadata kurasi manual (tetap perlu `approve`) |
+| `approve ID` / `reject ID` | Review manual |
+| `discover --live` | Discovery HTML ANTARA (nonaktif di konfigurasi produksi) |
+| `export`, `top5`, `stats`, `sources`, `collect`, `run` | Utilitas lama |
+
+## Batasan
+
+- Classifier berbasis aturan, bukan pemeriksa fakta. Berita yang lokasinya ambigu sengaja dilewatkan, jadi sebagian berita asli bisa tidak tampil.
+- Hasil Bing News bisa tidak lengkap atau berubah. Sumber yang gagal dicatat; data lama tidak dihapus.
+- Branch `data` bersifat publik dan menyimpan ringkasan maksimal 400 karakter per artikel, bukan isi artikel.
+- Gambar hanya diekspor bila berasal dari media RSS penerbit (`enclosure`/`media:*`); thumbnail Bing tidak dipakai.
