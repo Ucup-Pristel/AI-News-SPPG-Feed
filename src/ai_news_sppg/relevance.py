@@ -34,6 +34,8 @@ STRONG_INCIDENT = tuple(re.compile(p) for p in (
 INVESTIGATION = ("sampel", "uji lab", "laboratorium", "labkesda", "diselidiki", "penyelidikan", "investigasi",
                  "diperiksa", "pemeriksaan", "olah tkp", "bpom", "hasil lab")
 SUSPECTED = ("diduga", "dugaan", "suspek", "terindikasi", "disinyalir")
+# Reason for items that name neither the programme nor a health problem; the audit file leaves them out.
+OFF_TOPIC = "bukan isu MBG atau gangguan kesehatan"
 
 
 def _clean(value):
@@ -54,14 +56,23 @@ def incident_status(text):
     return "reported"
 
 
-def classify(article: Article) -> Result:
+def _where(article: Article):
     title = _clean(article.title)
     dateline, body = split_dateline(_clean(article.summary))
+    return title, body, locate(title, body, dateline)
+
+
+def location_label(article: Article) -> str | None:
+    """Label of the incident location as the classifier reads it, whatever the decision."""
+    return _where(article)[2].label
+
+
+def classify(article: Article) -> Result:
+    title, body, where = _where(article)
     text = normalize(f"{title} {body}")
     # "rumah sakit" names a hospital, not an illness; keep it as one token.
     text = text.replace("rumah sakit", "rumahsakit")
     program, illness = _hits(PROGRAM, text), _hits(ILLNESS, text)
-    where = locate(title, body, dateline)
     evidence = tuple(program + illness + list(where.names))
 
     def result(decision, *reasons):
@@ -71,7 +82,7 @@ def classify(article: Article) -> Result:
                       incident_status(f"{title} {body}"), reasons)
 
     if not program and not illness:
-        return result("irrelevant", "bukan isu MBG atau gangguan kesehatan")
+        return result("irrelevant", OFF_TOPIC)
     if where.status == "out":
         return result("irrelevant", "lokasi di luar Bandung Raya: " + ", ".join(where.outside))
     if _hits(REJECT, text) and not illness:

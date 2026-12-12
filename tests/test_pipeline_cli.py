@@ -67,6 +67,16 @@ def test_cli_backfill_publish_stage_and_state(tmp_path, capsys):
     assert json.loads(capsys.readouterr().out)["approved"] >= 1
 
 
+def test_cli_audit_output_lists_screened_items(tmp_path):
+    audit = tmp_path / "out" / "audit.json"
+    assert main(["backfill", "--db", str(tmp_path / "w.sqlite3"), "--offline-fixture", str(FIX / "publisher_rss.xml"),
+                 "--source", "contoh-jabar", "--audit-output", str(audit), "--days", "3650"]) == 0
+    report = json.loads(audit.read_text(encoding="utf-8"))
+    assert report["schema_version"] == "1.0" and datetime.fromisoformat(report["checked_at"]).tzinfo
+    assert [(i["decision"], i["source_id"]) for i in report["items"]] == [("relevant", "contoh-jabar")] * 2
+    assert "Persib Menang 2-0 di Kandang" not in {i["title"] for i in report["items"]}
+
+
 def test_cli_monitor_requires_live_flag(tmp_path):
     with pytest.raises(SystemExit, match="--live"):
         main(["monitor", "--db", str(tmp_path / "x.sqlite3")])

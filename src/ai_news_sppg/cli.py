@@ -108,7 +108,10 @@ def _write_json(path, payload):
 def _monitor(args, store, sources, fetch=None):
     blocklist = _blocklist(args)
     kwargs = {"fetch": fetch} if fetch else {}
-    stats = run_monitor(store, sources, days=args.days, blocklist=blocklist, **kwargs)
+    audit = [] if args.audit_output else None
+    stats = run_monitor(store, sources, days=args.days, blocklist=blocklist, audit=audit, **kwargs)
+    if args.audit_output:
+        _write_json(args.audit_output, {"schema_version": "1.0", "checked_at": stats["checked_at"], "items": audit})
     published = len({(r.get("incident_key") or r["id"]) for r in store.rows(approved_only=True)
                      if r.get("decision") == "relevant" and not blocklist.blocks(r)})
     status = {"schema_version": "1.0", "checked_at": stats.pop("checked_at"), "sources": stats.pop("sources"),
@@ -180,6 +183,7 @@ def main(argv=None):
         p.add_argument("--top5", action="store_true")
         p.add_argument("--blocklist")
         p.add_argument("--status-output")
+        p.add_argument("--audit-output")
     sub.choices["discover"].add_argument("--query")
     sub.choices["discover"].add_argument("--pages", type=int, default=1)
     sub.choices["curate"].add_argument("--file", required=True)

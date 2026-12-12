@@ -17,7 +17,7 @@ from urllib.request import urlopen
 from .collector import canonical_url, collect
 from .discovery import discover
 from .models import Article
-from .relevance import classify
+from .relevance import OFF_TOPIC, classify, location_label
 
 SUMMARY_LIMIT = 400  # enough for a lede; the public repo never stores article bodies
 WIB = timezone(timedelta(hours=7))
@@ -104,7 +104,20 @@ def gather(source, fetch=urlopen, sleep=time.sleep, delay=1.5, retries=2):
     return records, errors, requests, failed
 
 
-def run(store, sources, *, fetch=urlopen, sleep=time.sleep, now=None, days=365, blocklist=None, delay=1.5):
+def audit_item(source, article, published, result):
+    """How the screening read one item of this run, for the public audit file."""
+    location = result.location_label if result.decision == "relevant" else location_label(article)
+    return {"title": article.title, "url": article.url, "publisher": article.publisher or source.publisher,
+            "published": published.isoformat(), "source_id": source.id, "decision": result.decision,
+            "reasons": list(result.reasons), "location": location}
+
+
+def run(store, sources, *, fetch=urlopen, sleep=time.sleep, now=None, days=365, blocklist=None, delay=1.5, audit=None):
+    """One monitor pass over ``sources``; returns the counts for status.json.
+
+    When ``audit`` is a list, every screened item that names MBG/SPPG or a health problem is appended to it
+    (see audit_item), whatever the decision; items that name neither are left out.
+    """
     now = now or datetime.now(timezone.utc)
     cutoff = now - timedelta(days=days)
     blocklist = blocklist or Blocklist()
@@ -136,6 +149,8 @@ def run(store, sources, *, fetch=urlopen, sleep=time.sleep, now=None, days=365, 
             article = replace(article, summary=(article.summary or "")[:SUMMARY_LIMIT])
             result = classify(article)
             stats[result.decision] += 1
+            if audit is not None and OFF_TOPIC not in result.reasons:
+                audit.append(audit_item(source, article, published, result))
             if result.decision == "irrelevant":
                 continue
             values = {"title": article.title, "url": article.url, "source_url": article.url,

@@ -20,7 +20,7 @@ if [ -s "$state/articles.jsonl" ]; then
   "$py" -m ai_news_sppg state-import --db "$db" --input "$state/articles.jsonl"
 fi
 "$py" -m ai_news_sppg monitor --live --sources "$sources" --blocklist "$blocklist" --db "$db" \
-  --status-output "$work/status.json" > "$work/monitor.log"
+  --status-output "$work/status.json" --audit-output "$work/audit.json" > "$work/monitor.log"
 "$py" - "$work/status.json" <<'PY'
 import json, sys
 s = json.load(open(sys.argv[1]))
@@ -34,3 +34,4 @@ mkdir -p "$state/site"
 "$py" -m ai_news_sppg state-export --db "$db" --output "$state/articles.jsonl"
 "$py" -m ai_news_sppg stage --input "$state/site" --output "$site_out"
 cp "$work/status.json" "$site_out/status.json"
+cp "$work/audit.json" "$site_out/audit.json"

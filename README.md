@@ -86,6 +86,25 @@ Rilis (`schema_version` `1.1`, maksimal 5 insiden terbaru dalam 365 hari, terbar
 
 Rilis baru hanya dibuat bila isi kartu berubah. Rilis lama tetap dilayani sehingga klien yang menyimpan manifest lama tidak mendapat 404. `status.json` berisi waktu pemeriksaan terakhir dan status tiap sumber.
 
+`audit.json` (dari `monitor --audit-output`) mencatat cara pemeriksaan terakhir membaca setiap item yang menyebut MBG/SPPG atau gangguan kesehatan, apa pun keputusannya, supaya penolakan bisa diaudit. Item yang tidak menyebut keduanya dilewati. Item tanpa tanggal atau di luar jendela 365 hari tidak diklasifikasi, jadi hanya dihitung di `status.json`. Satu artikel bisa muncul lebih dari sekali bila ditemukan beberapa kueri atau sumber, sehingga jumlah `relevant` dan `uncertain` sama dengan `counts` di `status.json`. Keputusan di sini dibaca dari teks yang terlihat pada pemeriksaan itu; kartu publik memakai teks yang tersimpan saat artikel pertama kali ditemukan. `location` terisi bila classifier menemukan lokasi kejadian di Bandung Raya, juga untuk item `uncertain`.
+
+```json
+{
+  "schema_version": "1.0",
+  "checked_at": "ISO-8601",
+  "items": [{
+    "title": "Judul dari media",
+    "url": "https://media/artikel",
+    "publisher": "Nama media",
+    "published": "ISO-8601",
+    "source_id": "bing-news",
+    "decision": "uncertain",
+    "reasons": ["pencegahan/kebijakan/riset, bukan laporan kejadian"],
+    "location": "Kota Bandung"
+  }]
+}
+```
+
 ## Pengembangan lokal
 
 Butuh Python 3.12+ dan [uv](https://docs.astral.sh/uv/). Tidak ada dependency runtime di luar standard library.

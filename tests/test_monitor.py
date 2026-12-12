@@ -1,4 +1,5 @@
 import json
+from collections import Counter
 from datetime import datetime, timezone
 from html import escape
 from pathlib import Path
@@ -147,6 +148,31 @@ def test_reports_of_one_incident_become_one_card(store):
     assert cards[0]["location"] == "Padalarang, Kab. Bandung Barat"
     assert [s["url"] for s in cards[0]["supporting_sources"]] == [
         "https://kabar.example/30-siswa", "https://satu.example/jabar/6-pasien", "https://satu.example/jabar/14-siswa"]
+
+
+def test_audit_lists_every_screened_item_about_mbg_or_health(store):
+    audit = []
+    stats = run(store, [BING, PUBLISHER], fetch=fetcher(ROUTES), sleep=lambda s: None, now=NOW, audit=audit)
+    assert all(set(item) == {"title", "url", "publisher", "published", "source_id", "decision", "reasons", "location"}
+               for item in audit)
+    # One entry per sighting (each Bing query finds the same stories), so the counts match status.json,
+    # except that items naming neither MBG/SPPG nor a health problem are left out.
+    decisions = Counter(item["decision"] for item in audit)
+    assert decisions["relevant"] == stats["relevant"] == 8 and decisions["uncertain"] == stats["uncertain"] == 2
+    assert decisions["irrelevant"] == 2 and stats["irrelevant"] == 3
+    titles = {item["title"] for item in audit}
+    assert "Persib Menang 2-0 di Kandang" not in titles
+    assert "Siswa di Bandung Barat Keracunan MBG pada Tahun Lalu" not in titles  # too old, never screened
+    assert next(item for item in audit if item["url"] == "https://news.example/pencegahan") == {
+        "title": "Cegah Keracunan MBG, Pemkot Bandung Perketat Pengawasan Dapur SPPG",
+        "url": "https://news.example/pencegahan", "publisher": "Kabar Contoh",
+        "published": "2026-12-09T07:00:00+00:00", "source_id": "bing-news", "decision": "uncertain",
+        "reasons": ["pencegahan/kebijakan/riset, bukan laporan kejadian"], "location": "Kota Bandung"}
+    cirebon = next(item for item in audit if "Cirebon" in item["title"])
+    assert cirebon["reasons"] == ["lokasi di luar Bandung Raya: Cirebon"] and cirebon["location"] is None
+    jatinangor = next(item for item in audit if item["source_id"] == "contoh-jabar" and "Jatinangor" in item["title"])
+    assert jatinangor["decision"] == "relevant" and jatinangor["location"] == "Jatinangor, Kab. Sumedang"
+    assert jatinangor["publisher"] == "Contoh Jabar"
 
 
 def test_rerun_is_idempotent_for_state(store, tmp_path):
