@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Synthetic data shaped like Bing News RSS (format=rss). Not real news; hosts use the reserved .example TLD. -->
+<rss version="2.0" xmlns:News="https://www.bing.com:443/news/search?q=keracunan+MBG+Bandung&amp;format=rss">
+  <channel>
+    <title>keracunan MBG Bandung - BingNews</title>
+    <link>https://www.bing.com:443/news/search?q=keracunan+MBG+Bandung&amp;format=rss</link>
+    <description>Search results</description>
+    <item>
+      <title>Puluhan Siswa SD di Cipongkor Diduga Keracunan Usai Santap MBG</title>
+      <link>http://www.bing.com/news/apiclick.aspx?ref=FexRss&amp;aid=&amp;tid=A1&amp;url=https%3a%2f%2fnews.example%2fjabar%2fcipongkor-1%3futm_source%3drss&amp;c=1&amp;mkt=en-us</link>
+      <description>Puluhan siswa sekolah dasar di Kecamatan Cipongkor, Kabupaten Bandung Barat, dilarikan ke puskesmas setelah menyantap menu MBG.</description>
+      <pubDate>Tue, 08 Dec 2026 03:00:00 GMT</pubDate>
+      <News:Source>Kabar Contoh</News:Source>
+      <News:Image>http://www.bing.com/th?id=OVFT.sample&amp;pid=News</News:Image>
+    </item>
+    <item>
+      <title>Korban Keracunan MBG di Cipongkor Bertambah, Sampel Makanan Diperiksa</title>
+      <link>http://www.bing.com/news/apiclick.aspx?ref=FexRss&amp;aid=&amp;tid=A2&amp;url=https%3a%2f%2fwarta.example%2fcipongkor-lanjutan&amp;c=2&amp;mkt=en-us</link>
+      <description>Jumlah korban dugaan keracunan MBG di Cipongkor, Bandung Barat, bertambah. Dinas Kesehatan memeriksa sampel makanan.</description>
+      <pubDate>Wed, 09 Dec 2026 05:30:00 GMT</pubDate>
+      <News:Source>Warta Contoh</News:Source>
+    </item>
+    <item>
+      <title>Tembus Ratusan Korban, Dinkes Kota Cirebon Tangani Dugaan Keracunan MBG</title>
+      <link>http://www.bing.com/news/apiclick.aspx?ref=FexRss&amp;aid=&amp;tid=A3&amp;url=https%3a%2f%2fnews.example%2fcirebon-1&amp;c=3&amp;mkt=en-us</link>
+      <description>BANDUNG, NEWS.example - Dinas Kesehatan Kota Cirebon menangani ratusan siswa yang diduga keracunan MBG.</description>
+      <pubDate>Wed, 09 Dec 2026 06:00:00 GMT</pubDate>
+      <News:Source>Kabar Contoh</News:Source>
+    </item>
+    <item>
+      <title>Cegah Keracunan MBG, Pemkot Bandung Perketat Pengawasan Dapur SPPG</title>
+      <link>http://www.bing.com/news/apiclick.aspx?ref=FexRss&amp;aid=&amp;tid=A4&amp;url=https%3a%2f%2fnews.example%2fpencegahan&amp;c=4&amp;mkt=en-us</link>
+      <description>Pemerintah Kota Bandung memperketat pengawasan dapur SPPG untuk mencegah keracunan.</description>
+      <pubDate>Wed, 09 Dec 2026 07:00:00 GMT</pubDate>
+      <News:Source>Kabar Contoh</News:Source>
+    </item>
+    <item>
+      <title>Sejumlah Siswa dan Guru di Kota Cimahi Diduga Alami Keracunan MBG</title>
+      <link>http://www.bing.com/news/apiclick.aspx?ref=FexRss&amp;aid=&amp;tid=A5&amp;url=https%3a%2f%2fwarta.example%2fcimahi-1&amp;c=5&amp;mkt=en-us</link>
+      <description>Sejumlah siswa dan guru di Kota Cimahi mengalami mual dan pusing.</description>
+      <pubDate>Thu, 03 Dec 2026 02:00:00 GMT</pubDate>
+      <News:Source>Warta Contoh</News:Source>
+    </item>
+    <item>
+      <title>Siswa di Bandung Barat Keracunan MBG pada Tahun Lalu</title>
+      <link>http://www.bing.com/news/apiclick.aspx?ref=FexRss&amp;aid=&amp;tid=A6&amp;url=https%3a%2f%2fnews.example%2flama&amp;c=6&amp;mkt=en-us</link>
+      <description>Puluhan siswa di Bandung Barat keracunan MBG.</description>
+      <pubDate>Mon, 01 Dec 2025 02:00:00 GMT</pubDate>
+      <News:Source>Kabar Contoh</News:Source>
+    </item>
+  </channel>
+</rss>

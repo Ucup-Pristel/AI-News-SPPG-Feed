@@ -6,15 +6,34 @@ import tempfile
 
 from .publish import validate
 
-INDEX = b'''<!doctype html><main id="app">Loading...</main><script>
+# Minimal human-readable view of the feed. Feed text comes from third-party publishers, so it is only ever
+# inserted with textContent, and links are limited to http(s).
+INDEX = '''<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI-News SPPG feed</title></head>
+<body><main id="app"><p>Memuat feed...</p></main>
+<script>
+const app = document.querySelector('#app');
 const manifestUrl = new URL('manifest.json', document.baseURI);
-fetch(manifestUrl).then(r => r.json()).then(async m => {
-  const x = await fetch(new URL(m.release, manifestUrl)).then(r => r.json());
-  document.querySelector('#app').innerHTML = (x.articles || []).map(a =>
-    `<a href="${a.source_url || a.url || '#'}" target="_blank" rel="noopener noreferrer">${a.title || ''}</a>`
-  ).join('');
-});
-</script>'''
+fetch(manifestUrl, { cache: 'no-cache' }).then(r => r.json()).then(async m => {
+  const feed = await fetch(new URL(m.release, manifestUrl)).then(r => r.json());
+  const list = document.createElement('ul');
+  for (const a of feed.articles || []) {
+    const href = String(a.source_url || a.url || '');
+    if (!/^https?:\\/\\//i.test(href)) continue;
+    const item = document.createElement('li');
+    const link = document.createElement('a');
+    link.href = href; link.target = '_blank'; link.rel = 'noopener noreferrer';
+    link.textContent = String(a.title || '');
+    item.append(link, document.createTextNode(' (' + String(a.publisher || '') + ')'));
+    list.append(item);
+  }
+  const empty = document.createElement('p');
+  empty.textContent = 'Belum ada berita yang memenuhi kriteria.';
+  app.replaceChildren(list.childElementCount ? list : empty);
+}).catch(() => { app.textContent = 'Feed gagal dimuat.'; });
+</script></body></html>
+'''.encode()
 
 
 def _check(root):
@@ -32,14 +51,28 @@ def _check(root):
     return manifest
 
 
+def _releases(root):
+    """Every intact older release. Clients may still hold a manifest that points to one of them."""
+    base = os.path.join(root, "releases")
+    for name in sorted(os.listdir(base)) if os.path.isdir(base) else ():
+        path = os.path.join(base, name, "top5.json")
+        if not os.path.isfile(path) or hashlib.sha256(open(path, "rb").read()).hexdigest()[:16] != name:
+            continue
+        try:
+            validate(json.load(open(path, encoding="utf-8")))
+        except (ValueError, KeyError, TypeError):
+            continue
+        yield f"releases/{name}/top5.json"
+
+
 def stage(source, output):
     parent = os.path.dirname(os.path.abspath(output)) or "."
     os.makedirs(parent, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=parent) as temp:
         manifest = _check(source)
-        release = manifest["release"]
-        os.makedirs(os.path.dirname(os.path.join(temp, release)), exist_ok=True)
-        shutil.copyfile(os.path.join(source, release), os.path.join(temp, release))
+        for release in sorted(set(_releases(source)) | {manifest["release"]}):
+            os.makedirs(os.path.dirname(os.path.join(temp, release)), exist_ok=True)
+            shutil.copyfile(os.path.join(source, release), os.path.join(temp, release))
         shutil.copyfile(os.path.join(source, "manifest.json"), os.path.join(temp, "manifest.json"))
         for name, data in (("index.html", INDEX), (".nojekyll", b"")):
             path = os.path.join(temp, name)

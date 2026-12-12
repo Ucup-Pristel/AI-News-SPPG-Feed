@@ -18,11 +18,12 @@ def _utc(value):
     if value is None: return datetime.now(timezone.utc)
     if not isinstance(value,datetime): raise ValueError('datetime required')
     return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
-def rolling_rows(store,now=None,days=365):
+def rolling_rows(store,now=None,days=365,allowed=None):
     if not isinstance(days,int) or isinstance(days,bool) or days<=0: raise ValueError('days must be positive integer')
     now=_utc(now); cutoff=now-timedelta(days=days); chosen={}
     for r in store.rows(approved_only=True):
         if r.get('decision')!='relevant' or not isinstance(r.get('published'),str) or not _eligible(r): continue
+        if allowed is not None and not allowed(r): continue
         try: d=datetime.fromisoformat(r['published'].replace('Z','+00:00')); d=d if d.tzinfo else d.replace(tzinfo=timezone.utc)
         except ValueError: continue
         if not cutoff<=d<=now: continue

@@ -1,0 +1,4 @@
+{
+  "description": "Artikel yang tidak boleh tampil di feed publik walaupun lolos classifier. Tambahkan {\"url\": \"...\", \"reason\": \"...\"} atau {\"id\": \"<16 karakter dari branch data>\", \"reason\": \"...\"}. Berlaku pada run monitor berikutnya.",
+  "entries": []
+}

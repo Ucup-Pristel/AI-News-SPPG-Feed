@@ -1,18 +1,22 @@
 import argparse
-from .stage import stage
 import json
+import os
 import sys
 from datetime import datetime, timedelta, timezone
 
 from . import __version__, status_message
 from .collector import collect
+from .curation import load as load_curation
 from .discovery import discover
 from .exporter import export
+from .models import SourceConfig
+from .monitor import Blocklist, run as run_monitor
 from .publish import publish
 from .relevance import classify
 from .sources import load_sources
+from .stage import stage
+from .state import export_state, import_state
 from .storage import Store
-from .curation import load as load_curation
 
 
 def _date(value):
@@ -63,10 +67,11 @@ def _discover(args, store):
         values["source_id"] = source.id
         values["review_status"] = "unreviewed"
         aid = store.ingest(values, source.id)
-        store.classify(aid, result.decision, result.evidence)
+        store.classify(aid, result.decision, result.evidence, reasons=result.reasons)
         counts["stored"] += 1
     print(json.dumps(counts))
     return 0
+
 
 def _curate(args, store):
     inserted = duplicates = errors = 0
@@ -77,20 +82,87 @@ def _curate(args, store):
         return 1
     for record in records:
         before = store.db.execute("SELECT 1 FROM articles WHERE canonical_url=?", (record["url"],)).fetchone()
-        aid = store.ingest(record, record["source_id"])
+        aid = store.ingest(record, record["source_id"], overwrite=True)
         store.classify(aid, "relevant", record["evidence_references"])
         if before: duplicates += 1
         else: inserted += 1
-        print(json.dumps({"inserted": inserted, "duplicates": duplicates, "errors": errors}))
+    print(json.dumps({"inserted": inserted, "duplicates": duplicates, "errors": errors}))
     return 0
 
 
+def _blocklist(args):
+    try:
+        return Blocklist.load(args.blocklist)
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        raise SystemExit(f"invalid blocklist: {exc}")
+
+
+def _write_json(path, payload):
+    directory = os.path.dirname(os.path.abspath(path))
+    os.makedirs(directory, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump(payload, handle, ensure_ascii=False, indent=1, sort_keys=True)
+        handle.write("\n")
+
+
+def _monitor(args, store, sources, fetch=None):
+    blocklist = _blocklist(args)
+    kwargs = {"fetch": fetch} if fetch else {}
+    stats = run_monitor(store, sources, days=args.days, blocklist=blocklist, **kwargs)
+    published = len({(r.get("incident_key") or r["id"]) for r in store.rows(approved_only=True)
+                     if r.get("decision") == "relevant" and not blocklist.blocks(r)})
+    status = {"schema_version": "1.0", "checked_at": stats.pop("checked_at"), "sources": stats.pop("sources"),
+              "counts": dict(stats, publishable_incidents=published)}
+    if args.status_output:
+        _write_json(args.status_output, status)
+    print(json.dumps(status, ensure_ascii=False))
+    return 0
+
+
+def _doctor(args):
+    checks = {"python": sys.version.split()[0], "python_ok": sys.version_info >= (3, 12), "version": __version__}
+    ok = checks["python_ok"]
+    try:
+        sources = load_sources(args.sources_file)
+        enabled = [s for s in sources if s.enabled]
+        checks["sources"] = {"total": len(sources), "enabled": [s.id for s in enabled]}
+        bad = [s.id for s in enabled if s.access_type not in ("rss", "atom", "search_rss", "search", "tag")
+               or (s.access_type == "search_rss" and ("{query}" not in s.url or not s.queries))]
+        if bad:
+            checks["sources"]["invalid"] = bad; ok = False
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        checks["sources"] = {"error": str(exc)}; ok = False
+    try:
+        checks["blocklist_entries"] = len(Blocklist.load(args.blocklist))
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        checks["blocklist_error"] = str(exc); ok = False
+    if args.db:
+        try:
+            Store(args.db).close(); checks["db"] = "ok"
+        except Exception as exc:  # report any storage failure as a failed check
+            checks["db"] = str(exc); ok = False
+    checks["ok"] = ok
+    print(json.dumps(checks))
+    return 0 if ok else 1
+
+
+def _offline_fetch(path):
+    payload = open(path, "rb").read()
+
+    class Response:
+        def read(self, size=-1):
+            return payload
+
+    return lambda request, timeout=10: Response()
+
+
 def main(argv=None):
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(prog="ai-news-sppg")
     parser.add_argument("--version", action="version", version=__version__)
     parser.add_argument("--message")
     sub = parser.add_subparsers(dest="cmd")
-    commands = ("doctor", "sources", "collect", "run", "export", "top5", "publish", "stage", "stats", "approve", "reject", "backfill", "discover", "curate")
+    commands = ("doctor", "sources", "collect", "run", "export", "top5", "publish", "stage", "stats", "approve",
+                "reject", "backfill", "discover", "curate", "monitor", "state-export", "state-import")
     for name in commands:
         p = sub.add_parser(name)
         p.add_argument("--db")
@@ -98,15 +170,16 @@ def main(argv=None):
         p.add_argument("--source", dest="source_id")
         p.add_argument("--live", action="store_true")
         p.add_argument("--offline-fixture")
-        p.add_argument("--output", required=name == "stage")
-        if name == "stage":
-            p.add_argument("--input", required=True)
+        p.add_argument("--output", required=name in ("stage", "state-export"))
+        p.add_argument("--input", required=name in ("stage", "state-import"))
         p.add_argument("--internal", action="store_true")
         p.add_argument("--dry-run", action="store_true")
         p.add_argument("--as-of")
         p.add_argument("--since")
         p.add_argument("--days", type=int, default=365)
         p.add_argument("--top5", action="store_true")
+        p.add_argument("--blocklist")
+        p.add_argument("--status-output")
     sub.choices["discover"].add_argument("--query")
     sub.choices["discover"].add_argument("--pages", type=int, default=1)
     sub.choices["curate"].add_argument("--file", required=True)
@@ -119,6 +192,8 @@ def main(argv=None):
         parser.print_help(); return 0
     if args.cmd == "sources":
         print(json.dumps([s.__dict__ for s in load_sources(args.sources_file)])); return 0
+    if args.cmd == "doctor":
+        return _doctor(args)
     if args.cmd == "stage":
         try:
             stage(args.input, args.output)
@@ -133,6 +208,25 @@ def main(argv=None):
     try:
         if args.cmd == "discover": return _discover(args, store)
         if args.cmd == "curate": return _curate(args, store)
+        if args.cmd == "state-export":
+            print(json.dumps({"articles": export_state(store, args.output)})); return 0
+        if args.cmd == "state-import":
+            try:
+                print(json.dumps({"articles": import_state(store, args.input)})); return 0
+            except (OSError, ValueError) as exc:
+                print(exc, file=sys.stderr); return 1
+        if args.cmd == "monitor":
+            if not args.live:
+                raise SystemExit("monitor requires --live (it fetches the configured sources)")
+            return _monitor(args, store, load_sources(args.sources_file))
+        if args.cmd == "backfill":
+            if not args.offline_fixture:
+                raise SystemExit("backfill requires --offline-fixture")
+            configured = load_sources(args.sources_file)
+            base = next((s for s in configured if s.id == args.source_id), None) if args.source_id else None
+            source = SourceConfig(base.id if base else (args.source_id or "offline"),
+                                  base.publisher if base else "", "offline://fixture", "rss", True)
+            return _monitor(args, store, [source], fetch=_offline_fetch(args.offline_fixture))
         if args.cmd in ("export", "top5"):
             try:
                 export(store, args.output or "approved.json", internal=args.internal, top5=args.cmd == "top5", now=_date(args.as_of), days=args.days)
@@ -140,8 +234,10 @@ def main(argv=None):
                 print(exc, file=sys.stderr); return 1
             return 0
         if args.cmd == "publish":
+            blocklist = _blocklist(args)
             try:
-                rid = publish(store, args.output or "site", _date(args.as_of), args.days, args.dry_run)
+                rid = publish(store, args.output or "site", _date(args.as_of), args.days, args.dry_run,
+                              allowed=lambda row: not blocklist.blocks(row))
                 print(json.dumps({"release": rid, "dry_run": args.dry_run})); return 0
             except (ValueError, OSError) as exc:
                 print(exc, file=sys.stderr); return 1
@@ -155,16 +251,12 @@ def main(argv=None):
             source = load_sources(args.sources_file)[0]
             if not args.offline_fixture:
                 raise SystemExit("collect requires --offline-fixture")
-            payload = open(args.offline_fixture, "rb").read()
-            class Response:
-                def read(self, size=-1):
-                    return payload
-            articles, errors = collect("offline://fixture", source=source.id,
-                                       fetch=lambda request, timeout=10: Response())
+            articles, errors = collect("offline://fixture", source=source.id, publisher=source.publisher,
+                                       fetch=_offline_fetch(args.offline_fixture))
             for article in articles:
                 aid = store.ingest(vars(article), source.id)
                 result = classify(article)
-                store.classify(aid, result.decision, result.evidence)
+                store.classify(aid, result.decision, result.evidence, reasons=result.reasons)
             if args.cmd == "run":
                 export(store, args.output or "approved.json")
             print(json.dumps({"collected": len(articles), "errors": len(errors), "auto_approved": 0}))
@@ -175,4 +267,4 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
