@@ -1,0 +1,59 @@
+{
+  "sources": [
+    {
+      "id": "bing-news",
+      "publisher": "Bing News",
+      "url": "https://www.bing.com/news/search?q={query}&format=rss",
+      "access_type": "search_rss",
+      "enabled": true,
+      "poll_interval": 10800,
+      "geographic_scope": "Indonesia (disaring ke Bandung Raya oleh classifier)",
+      "queries": [
+        "keracunan MBG Bandung",
+        "keracunan MBG Bandung Barat",
+        "keracunan MBG Kabupaten Bandung",
+        "keracunan MBG Cimahi",
+        "keracunan MBG Sumedang",
+        "keracunan makan bergizi gratis Bandung",
+        "siswa keracunan SPPG Bandung"
+      ]
+    },
+    {
+      "id": "antara-jabar",
+      "publisher": "ANTARA Jawa Barat",
+      "url": "https://jabar.antaranews.com/rss/terkini.xml",
+      "access_type": "rss",
+      "enabled": true,
+      "poll_interval": 10800,
+      "geographic_scope": "Jawa Barat"
+    },
+    {
+      "id": "detik-jabar",
+      "publisher": "detikJabar",
+      "url": "https://www.detik.com/jabar/rss",
+      "access_type": "rss",
+      "enabled": true,
+      "poll_interval": 10800,
+      "geographic_scope": "Jawa Barat"
+    },
+    {
+      "id": "tribun-jabar",
+      "publisher": "Tribun Jabar",
+      "url": "https://jabar.tribunnews.com/rss",
+      "access_type": "rss",
+      "enabled": true,
+      "poll_interval": 10800,
+      "geographic_scope": "Jawa Barat"
+    },
+    {
+      "id": "antara-search",
+      "publisher": "ANTARA News",
+      "url": "https://www.antaranews.com/search",
+      "access_type": "search",
+      "enabled": false,
+      "poll_interval": 10800,
+      "geographic_scope": "Indonesia",
+      "queries": ["keracunan MBG Cimahi", "keracunan makanan SPPG Bandung"]
+    }
+  ]
+}

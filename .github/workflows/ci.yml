@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install
+        run: |
+          python3 --version
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet -e ".[dev]"
+      - name: Test
+        run: .venv/bin/python -m pytest -q
+      - name: Production config
+        run: .venv/bin/python -m ai_news_sppg doctor --sources config/sources.json --blocklist config/blocklist.json

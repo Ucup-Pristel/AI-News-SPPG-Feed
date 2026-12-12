@@ -6,3 +6,12 @@ data/
 !tests/fixtures/*.json
 !examples/cimahi_mbg_2026_curation.json
 site/
+!config/*.json
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+work.sqlite3
+status.json
+_site/
+state/

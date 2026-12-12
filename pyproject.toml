@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ai-news-sppg"
-version = "0.1.0"
-description = "AI News SPPG project foundation"
+version = "0.2.0"
+description = "Automatic news feed of reported MBG poisoning incidents in Bandung Raya"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = []
