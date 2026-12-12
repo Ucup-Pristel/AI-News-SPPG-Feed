@@ -63,6 +63,25 @@ AMBIGUOUS_DISTRICTS = {
 # Soreang (Parepare) and Lembang (Pinrang) also have namesakes, but both are in South Sulawesi;
 # a story about them would name Parepare, Pinrang or Sulawesi, which the out-of-area list catches.
 
+# Kecamatan names that are also a desa/kelurahan in another kecamatan of Bandung Raya (Kepmendagri 2025),
+# with every kab/kota where the name is used. "Desa Cipeundeuy, Kecamatan Padalarang" is not Kecamatan
+# Cipeundeuy, so these names never set the district of a label; they only narrow the region (see _pick).
+DESA_NAMESAKES = {
+    "Andir": (KOTA_BANDUNG, KAB_BANDUNG),
+    "Batununggal": (KOTA_BANDUNG,),
+    "Buahbatu": (KOTA_BANDUNG, KAB_BANDUNG),
+    "Cangkuang": (KAB_BANDUNG,),
+    "Cilengkrang": (KAB_BANDUNG, SUMEDANG),
+    "Cipeundeuy": (KBB, SUMEDANG),
+    "Lengkong": (KOTA_BANDUNG, KAB_BANDUNG),
+    "Margaasih": (KAB_BANDUNG,),
+    "Pamulihan": (SUMEDANG,),
+    "Sukajadi": (KOTA_BANDUNG, KAB_BANDUNG, SUMEDANG),
+    "Sukasari": (KOTA_BANDUNG, KAB_BANDUNG, KBB, SUMEDANG),
+    "Sumur Bandung": (KOTA_BANDUNG, KBB),
+    "Tanjungsari": (KAB_BANDUNG, SUMEDANG),
+}
+
 DISTRICT_VARIANTS = {
     "Ujungberung": ("ujung berung",), "Buahbatu": ("buah batu",), "Astanaanyar": ("astana anyar",),
     "Kiaracondong": ("kiara condong",), "Cikalongwetan": ("cikalong wetan",), "Gununghalu": ("gunung halu",),
@@ -182,7 +201,7 @@ class Place:
     regions: tuple[str, ...] = ()
 
 
-def _entries():
+def _aliases():
     entries = []
     for region, aliases in REGION_ALIASES.items():
         for alias in aliases:
@@ -209,10 +228,12 @@ def _entries():
         entries.append((area, Place(area.title() if len(area) > 4 else area.upper(), "out")))
     # Longest alias first so "kabupaten bandung barat" wins over "kabupaten bandung" and "bandung".
     entries.sort(key=lambda item: len(item[0]), reverse=True)
-    return [(re.compile(r"(?<![a-z0-9])" + re.escape(alias) + r"(?![a-z0-9])"), place) for alias, place in entries]
+    return entries
 
 
-_ENTRIES = _entries()
+_ALIASES = _aliases()
+_ENTRIES = [(re.compile(r"(?<![a-z0-9])" + re.escape(alias) + r"(?![a-z0-9])"), place) for alias, place in _ALIASES]
+_PLACE_NAMES = frozenset(alias for alias, _ in _ALIASES)
 
 
 @dataclass
@@ -247,11 +268,21 @@ _PUBLISHER_TOKEN = re.compile(r"[a-z0-9-]+\.[a-z]{2,}|\bantara\b|\bkompas\b|\btr
 _DATELINE = re.compile(r"^\s*(?P<head>[^\n\-–—]{2,60}?)\s*(?:-{1,2}|–|—)\s+")
 
 
-def split_dateline(summary: str) -> tuple[str, str]:
-    """Split a news lede such as "BANDUNG, KOMPAS.com - ..." into (dateline place, body)."""
-    text = summary or ""
+# A dateline inside the lede, after a sentence or a photo-caption credit. Bing snippets often start with the
+# caption: "... menu MBG. (Beritasatu.com/Aep) Ngamprah, Beritasatu.com - ...", or "... dirawat. Bandung
+# (ANTARA) - ...", and are sometimes cut off right after the dateline ("Ngamprah, Beritasatu.com ...").
+_INNER_START = re.compile(r"(?:[.!?]|\))\s+")
+_INNER_DATELINE = re.compile(r"(?P<head>[^\W\d_][^\n\-–—]{0,59}?)\s*(?:(?:-{1,2}|–|—)\s+|(?:\.{3}|…)|$)")
+# The whole publisher part of an inner dateline: a domain or a wire/brand name, nothing else.
+_PUBLISHER_NAME = re.compile(r"(?:[a-z0-9-]+\.)+[a-z]{2,}|antara(?: news)?|kompas|tribun\w*|detik\w*|liputan6|pikiran rakyat",
+                             re.I)
+
+
+def _leading_dateline(text: str) -> tuple[str, str]:
     match = _DATELINE.match(text)
-    if not match:
+    # A sentence or caption before the dash ("Siswa dirawat. Bandung (ANTARA) - ...") is not part of a dateline;
+    # split_dateline finds the dateline after it.
+    if not match or _INNER_START.search(match.group("head")):
         return "", text
     head = match.group("head")
     parts = [p.strip() for p in re.split(r",|\(|\)", head) if p.strip()]
@@ -263,6 +294,44 @@ def split_dateline(summary: str) -> tuple[str, str]:
     if not looks_like_dateline:
         return "", text
     return " ".join(places), text[match.end():]
+
+
+def _inner_dateline_places(head: str) -> list[str] | None:
+    """Places of an inner dateline, or None. Stricter than a leading one: it must name a publisher, and every
+    other part must be exactly a place name, so "warga Cipeundeuy, Kabupaten Bandung Barat, dirawat" stays text."""
+    if len(head.split()) > 6:
+        return None
+    parts = [p.strip() for p in re.split(r",|\(|\)", head) if p.strip()]
+    publishers = [p for p in parts if _PUBLISHER_NAME.fullmatch(p)]
+    places = [p for p in parts if not _PUBLISHER_NAME.fullmatch(p)]
+    if not publishers or not places or not all(normalize(p) in _PLACE_NAMES for p in places):
+        return None
+    return places
+
+
+def split_dateline(summary: str) -> tuple[str, str]:
+    """Split datelines out of a news lede: (dateline places, lede without them).
+
+    A dateline names where the story was filed ("BANDUNG, KOMPAS.com - ..."), not where the incident happened.
+    Besides the usual one at the start, a dateline may follow a sentence or a photo-caption credit.
+    """
+    dateline, text = _leading_dateline(summary or "")
+    found = [dateline] if dateline else []
+    kept, pos = [], 0
+    for start in _INNER_START.finditer(text):
+        if start.end() < pos:
+            continue
+        match = _INNER_DATELINE.match(text, start.end())
+        places = _inner_dateline_places(match.group("head")) if match else None
+        if places is None:
+            continue
+        kept.append(text[pos:start.end()])
+        found.extend(places)
+        pos = match.end()
+    if not kept:
+        return " ".join(found), text
+    kept.append(text[pos:])
+    return " ".join(found), " ".join(part.strip() for part in kept if part.strip())
 
 
 @dataclass(frozen=True)
@@ -283,19 +352,34 @@ class Location:
         return self.district or short or None
 
 
-def _pick(places: list[Place]):
-    """Most specific district and its region; region named explicitly wins over a guess."""
-    regions = [p.region for p in places if p.kind == "region" and p.region != BANDUNG_GENERIC]
-    districts = [p for p in places if p.kind in ("district", "ambiguous")]
-    district = districts[0] if districts else None
-    region = None
-    if district is not None:
-        if district.region:
-            region = district.region
-        else:
-            region = next((r for r in regions if r in district.regions), None)
-    if region is None and regions:
+def _namesake_region(name: str, named: list[str]) -> str | None:
+    """Region behind a DESA_NAMESAKES name: a kab/kota named in the text that uses the name, else the only
+    kab/kota that uses it, else "Bandung" when only Kota/Kab. Bandung use it, else unknown."""
+    regions = DESA_NAMESAKES[name]
+    region = next((r for r in named if r in regions), None)
+    if region is None and len(regions) == 1:
         region = regions[0]
+    if region is None and set(regions) <= {KOTA_BANDUNG, KAB_BANDUNG}:
+        region = BANDUNG_GENERIC
+    return region
+
+
+def _pick(places: list[Place]):
+    """District and region for the label and the incident key (never for relevance).
+
+    The district is the first kecamatan named, title first, except that a DESA_NAMESAKES name never is one
+    and an AMBIGUOUS_DISTRICTS name only is when its own kab/kota is named too. Without a district, a desa
+    namesake gives the region, else an explicitly named kab/kota does.
+    """
+    named = [p.region for p in places if p.kind == "region" and p.region != BANDUNG_GENERIC]
+    district = next((p for p in places if p.kind in ("district", "ambiguous") and p.name not in DESA_NAMESAKES
+                     and (p.name not in AMBIGUOUS_DISTRICTS or any(r in named for r in p.regions))), None)
+    if district is not None:
+        region = district.region or next((r for r in named if r in district.regions), None)
+    else:
+        region = next(filter(None, (_namesake_region(p.name, named) for p in places if p.name in DESA_NAMESAKES)), None)
+    if region is None and named:
+        region = named[0]
     if region is None and any(p.region == BANDUNG_GENERIC for p in places):
         region = BANDUNG_GENERIC
     return region, district.name if district else None

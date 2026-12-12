@@ -1,6 +1,6 @@
 import pytest
 
-from ai_news_sppg.geo import AMBIGUOUS_DISTRICTS, DISTRICTS, OUT_REGIONS, locate, scan, split_dateline
+from ai_news_sppg.geo import AMBIGUOUS_DISTRICTS, DESA_NAMESAKES, DISTRICTS, OUT_REGIONS, locate, scan, split_dateline
 from ai_news_sppg.models import Article
 from ai_news_sppg.relevance import classify, incident_status
 
@@ -86,3 +86,63 @@ def test_status_is_conservative_and_never_confirmed():
 
 def test_rumah_sakit_alone_is_not_an_illness_signal():
     assert decide("MBG untuk pasien rumah sakit di Kota Bandung").decision == "uncertain"
+
+
+# The 13 Sep 2026 card from the first live crawl: "Ngamprah" is the dateline after the photo credit.
+CARD3_SUMMARY = ("Sejumlah warga Cipeundeuy, Kabupaten Bandung Barat, dirawat di puskesmas setelah diduga keracunan menu MBG. "
+                 "(Beritasatu.com/Aep) Ngamprah, Beritasatu.com - Enam pasien dugaan keracunan MBG di Bandung Barat masih "
+                 "dirawat di rumah sakit.")
+
+
+def test_dateline_after_a_photo_caption_is_not_the_incident_location():
+    result = decide("Dugaan Keracunan MBG di Bandung Barat, 6 Pasien Masih Dirawat di RS", CARD3_SUMMARY)
+    assert result.decision == "relevant", result.reasons
+    assert result.location_label == "Kab. Bandung Barat"
+    assert "Ngamprah" not in result.evidence
+
+
+def test_dateline_is_split_inside_the_lede():
+    dateline, body = split_dateline(CARD3_SUMMARY)
+    assert dateline == "Ngamprah"
+    assert body == ("Sejumlah warga Cipeundeuy, Kabupaten Bandung Barat, dirawat di puskesmas setelah diduga keracunan "
+                    "menu MBG. (Beritasatu.com/Aep) Enam pasien dugaan keracunan MBG di Bandung Barat masih dirawat di "
+                    "rumah sakit.")
+    # Bing snippets can stop right after the dateline.
+    assert split_dateline("Warga dirawat usai menyantap menu MBG. (Beritasatu.com/Aep) Ngamprah, Beritasatu.com ...") == (
+        "Ngamprah", "Warga dirawat usai menyantap menu MBG. (Beritasatu.com/Aep)")
+    # After a sentence, even a short one that a leading dateline would otherwise swallow.
+    assert split_dateline("Siswa dirawat. Bandung (ANTARA) - Dinas Kesehatan memeriksa sampel.") == (
+        "Bandung", "Siswa dirawat. Dinas Kesehatan memeriksa sampel.")
+    # A place followed by anything but a media name is text, so it still counts as a location.
+    text = "Siswa dilarikan ke puskesmas usai makan siang di sekolah. Cipeundeuy, Kabupaten Bandung Barat - warga panik."
+    assert split_dateline(text) == ("", text)
+
+
+def test_desa_namesakes_follow_the_gazetteer():
+    for name, regions in DESA_NAMESAKES.items():
+        own = {region for region, names in DISTRICTS.items() if name in names}
+        assert own and own <= set(regions) <= set(DISTRICTS), name
+
+
+@pytest.mark.parametrize("title,summary,label", [
+    # A desa namesake never becomes the district; it only narrows the region.
+    ("Siswa SD di Andir keracunan MBG", "", "Bandung"),
+    ("Siswa di Batununggal keracunan MBG", "", "Kota Bandung"),
+    ("Siswa di Sukajadi keracunan MBG, Pemkab Sumedang kirim bantuan", "", "Kab. Sumedang"),
+    ("Siswa di Cilengkrang keracunan MBG", "", None),
+    ("Keracunan MBG di Desa Cipeundeuy", "Desa Cipeundeuy, Kecamatan Padalarang, Kabupaten Bandung Barat",
+     "Padalarang, Kab. Bandung Barat"),
+    # A kecamatan name shared with one outside Bandung Raya needs its own kab/kota.
+    ("Siswa di Cisarua keracunan MBG, Dinkes Kota Cimahi turun tangan", "", "Kota Cimahi"),
+    ("Siswa di Pacet keracunan MBG", "Pacet, Kabupaten Bandung", "Pacet, Kab. Bandung"),
+])
+def test_label_skips_desa_namesakes_and_unconfirmed_twins(title, summary, label):
+    result = decide(title, summary)
+    assert result.decision == "relevant", result.reasons
+    assert result.location_label == label
+
+
+def test_namesake_rules_change_labels_not_decisions():
+    assert decide("Puluhan Siswa di Cipeundeuy Keracunan MBG").decision == "uncertain"
+    assert decide("Puluhan Siswa di Cisarua Keracunan MBG").decision == "uncertain"
+    assert decide("Puluhan Siswa di Andir Keracunan MBG").decision == "relevant"

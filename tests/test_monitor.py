@@ -1,10 +1,11 @@
 import json
 from datetime import datetime, timezone
+from html import escape
 from pathlib import Path
 
 import pytest
 
-from ai_news_sppg.collector import parse_feed, unwrap_link
+from ai_news_sppg.collector import canonical_url, parse_feed, unwrap_link
 from ai_news_sppg.models import SourceConfig
 from ai_news_sppg.monitor import Blocklist, refresh, run
 from ai_news_sppg.publish import publish, render
@@ -60,6 +61,20 @@ def test_bing_items_point_to_publisher_and_name_the_real_publisher():
     assert unwrap_link("https://www.bing.com/news/apiclick.aspx?url=javascript%3aalert(1)") .startswith("https://www.bing.com")
 
 
+def test_page_and_single_views_are_the_same_article():
+    assert canonical_url("https://news.example/berita/1?page=2") == "https://news.example/berita/1"
+    assert canonical_url("https://news.example/berita/1?single=1") == "https://news.example/berita/1"
+    assert canonical_url("https://blog.example/?p=123") == "https://blog.example/?p=123"  # WordPress article id
+    bing = ("http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=B1"
+            "&url=https%3a%2f%2fnews.example%2fberita%2f1%3fpage%3d2&c=1&mkt=id-id")
+    assert canonical_url(unwrap_link(bing)) == "https://news.example/berita/1"
+    feed = ("<rss><channel>"
+            f"<item><title>Halaman 2</title><link>{escape(bing)}</link></item>"
+            "<item><title>Halaman 1</title><link>https://news.example/berita/1</link></item>"
+            "</channel></rss>").encode()
+    assert [a.url for a in parse_feed(feed, "bing-news")] == ["https://news.example/berita/1"]
+
+
 def test_publisher_rss_uses_configured_name_and_unescapes_text():
     items = parse_feed((FIX / "publisher_rss.xml").read_bytes(), "contoh-jabar", "Contoh Jabar")
     assert items[0].publisher == "Contoh Jabar"
@@ -96,6 +111,42 @@ def test_monitor_publishes_only_strict_matches_and_groups_incidents(store):
     assert cipongkor_card["status"] == "under_investigation"
     assert [s["url"] for s in cipongkor_card["supporting_sources"]] == ["https://news.example/jabar/cipongkor-1"]
     assert payload["articles"][1]["image_url"] == "https://img.example/jatinangor.jpg"
+
+
+# One incident (Desa Cipeundeuy, Kec. Padalarang) reported over four days, as in the first live crawl. The 13 Sep
+# lede names "Ngamprah" only as its dateline; it used to split the incident into two cards.
+PADALARANG = [
+    ("2026-09-12T02:37:00+00:00", "Diduga Keracunan MBG, 14 Siswa SD di Bandung Barat Dilarikan ke RS",
+     "Kadinkes Bandung Barat mengecek siswa SD yang dirawat di rumah sakit karena diduga keracunan.",
+     "https://satu.example/jabar/14-siswa"),
+    ("2026-09-13T07:42:00+00:00", "Dugaan Keracunan MBG di Bandung Barat, 6 Pasien Masih Dirawat di RS",
+     "Sejumlah warga Cipeundeuy, Kabupaten Bandung Barat, dirawat di puskesmas setelah diduga keracunan menu MBG. "
+     "(Beritasatu.com/Aep) Ngamprah, Beritasatu.com - Enam pasien dugaan keracunan MBG di Bandung Barat masih dirawat "
+     "di rumah sakit.", "https://satu.example/jabar/6-pasien"),
+    ("2026-09-14T11:25:00+00:00", "30 Siswa Sakit Usai Santap MBG, SPPG Padalarang: Penyajian Sudah Sesuai SOP",
+     "BANDUNG BARAT, KABAR.example - Dapur SPPG Padalarang Cipeundeuy, Kabupaten Bandung Barat, mengeklaim "
+     "penyajian sesuai SOP.", "https://kabar.example/30-siswa"),
+    ("2026-09-15T07:41:00+00:00", "33 Orang Diduga Keracunan MBG di Padalarang, Sampel Makanan Diperiksa",
+     "BANDUNG BARAT, KABAR.example - Sampel makanan dari dapur MBG di Desa Cipeundeuy, Kecamatan Padalarang, "
+     "Kabupaten Bandung Barat, dibawa ke laboratorium.", "https://kabar.example/33-orang"),
+]
+
+
+def test_reports_of_one_incident_become_one_card(store):
+    for published, title, summary, url in PADALARANG:
+        store.ingest({"title": title, "url": url, "summary": summary, "published": published,
+                      "publisher": "Kabar Contoh"}, "bing-news")
+    refresh(store)
+    rows = store.rows(approved_only=True)
+    assert len(rows) == 4 and {r["decision"] for r in rows} == {"relevant"}
+    assert len({r["incident_key"] for r in rows}) == 1
+    assert next(r for r in rows if r["url"].endswith("6-pasien"))["location_label"] == "Kab. Bandung Barat"
+    cards = render(store, datetime(2026, 9, 16, tzinfo=timezone.utc))["articles"]
+    assert len(cards) == 1
+    assert cards[0]["title"] == "33 Orang Diduga Keracunan MBG di Padalarang, Sampel Makanan Diperiksa"
+    assert cards[0]["location"] == "Padalarang, Kab. Bandung Barat"
+    assert [s["url"] for s in cards[0]["supporting_sources"]] == [
+        "https://kabar.example/30-siswa", "https://satu.example/jabar/6-pasien", "https://satu.example/jabar/14-siswa"]
 
 
 def test_rerun_is_idempotent_for_state(store, tmp_path):

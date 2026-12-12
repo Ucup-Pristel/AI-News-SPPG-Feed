@@ -6,6 +6,9 @@ from urllib.request import Request, urlopen
 from .models import Article
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 USER_AGENT = 'Mozilla/5.0 (compatible; AI-News-SPPG/0.2; +https://github.com/Ucup-Pristel/AI-News-SPPG-Feed)'
+# Query parameters that never identify an article: tracking, and pagination/one-page views of the same article
+# (?page=2, ?single=1). Everything else stays, e.g. WordPress article ids (?p=123).
+DROP_PARAMS = frozenset({'fbclid', 'gclid', 'ref', 'source', 'page', 'single'})
 def canonical_url(url):
     raw=(url or '').strip()
     try:
@@ -14,7 +17,7 @@ def canonical_url(url):
         except ValueError: return raw
         if port and not ((p.scheme.lower()=='http' and port==80) or (p.scheme.lower()=='https' and port==443)): netloc += ':'+str(port)
         path=re.sub(r'/amp/?$','/',p.path or '/')
-        query=urlencode([(k,v) for k,v in parse_qsl(p.query,keep_blank_values=True) if not (k.lower().startswith('utm_') or k.lower() in {'fbclid','gclid','ref','source'})])
+        query=urlencode([(k,v) for k,v in parse_qsl(p.query,keep_blank_values=True) if not (k.lower().startswith('utm_') or k.lower() in DROP_PARAMS)])
         return urlunsplit((p.scheme.lower(),netloc,path.rstrip('/') or '/',query,''))
     except ValueError: return raw
 def unwrap_link(url):
