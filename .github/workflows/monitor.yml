@@ -1,0 +1,62 @@
+name: Monitor berita MBG Bandung Raya
+
+on:
+  schedule:
+    # Every 3 hours (UTC). Minute 17 avoids the top-of-the-hour queue.
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write   # push the state branch
+  pages: write      # deploy the feed
+  id-token: write   # required by deploy-pages
+
+concurrency:
+  group: news-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      PYTHONPATH: src
+      STATE_BRANCH: data
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Ambil state dari branch data
+        run: |
+          python3 --version
+          scripts/state-branch.sh checkout state
+
+      - name: Crawl, klasifikasi, dan terbitkan feed
+        run: scripts/run-monitor.sh state _site
+
+      - name: Simpan state ke branch data
+        run: scripts/state-branch.sh commit state
+
+      - name: Upload situs feed
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+      - name: Deploy ke GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
+
+      - name: Periksa kesehatan sumber
+        run: |
+          python3 - <<'PY'
+          import json, sys
+          status = json.load(open("_site/status.json"))
+          failed = [s["id"] for s in status["sources"] if not s["ok"]]
+          if failed:
+              print("::warning::Sumber gagal diakses: " + ", ".join(failed))
+          if status["sources"] and len(failed) == len(status["sources"]):
+              print("::error::Semua sumber berita gagal diakses")
+              sys.exit(1)
+          PY
