@@ -60,7 +60,7 @@ def test_release_manifest_layout_hash_and_mode(store, tmp_path):
     assert release_json.is_file()
     assert manifest.is_file()
     assert json.loads(manifest.read_text())["release"] == f"releases/{release_id}/top5.json"
-    assert json.loads(release_json.read_text())["schema_version"] == "1.0"
+    assert json.loads(release_json.read_text())["schema_version"] == "1.1"
     assert hashlib.sha256(release_json.read_bytes()).hexdigest()[:16] == release_id
     assert os.stat(release_json).st_mode & 0o777 == 0o644
     assert os.stat(manifest).st_mode & 0o777 == 0o644
@@ -121,10 +121,12 @@ def test_supports_use_incident_window_and_are_sorted_deduped(store):
     row(store, "Pending", "https://news.example/pending", "2026-03-08T00:00:00+00:00", incident_key=incident, approved=False)
     row(store, "Irrelevant support", "https://news.example/irrelevant-support", "2026-03-07T00:00:00+00:00", incident_key=incident, decision="irrelevant")
     row(store, "Other incident", "https://news.example/other", "2026-03-06T00:00:00+00:00", incident_key="other")
+    # A second sighting of a known URL is the same article: it keeps its first-seen date and title.
     row(store, "Duplicate URL", "https://news.example/newest", "2026-03-08T00:00:00+00:00", incident_key=incident)
     card = render(store, AS_OF)["articles"][0]
+    assert card["url"] == "https://news.example/newest"
     assert [source["url"] for source in card["supporting_sources"]] == [
-        "https://news.example/newest", "https://news.example/cutoff"
+        "https://news.example/primary", "https://news.example/cutoff"
     ]
 
 

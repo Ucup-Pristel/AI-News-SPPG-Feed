@@ -8,7 +8,10 @@ from urllib.parse import urlparse
 
 from .exporter import _eligible, _public_image, _utc, rolling_rows
 
+SCHEMA_VERSION = "1.1"
 CARD_KEYS = {"title", "publisher", "published", "url", "source_url", "image_url", "status", "supporting_sources"}
+# 1.1 adds the incident location label shown on cards (null when unknown).
+CARD_KEYS_BY_SCHEMA = {"1.0": CARD_KEYS, "1.1": CARD_KEYS | {"location"}}
 SUPPORT_KEYS = {"url", "publisher", "published"}
 
 
@@ -34,11 +37,11 @@ def _external(value, nullable=False):
     return not (address.is_private or address.is_loopback or address.is_link_local or address.is_reserved or address.is_unspecified)
 
 
-def render(store, as_of=None, days=365):
+def render(store, as_of=None, days=365, allowed=None):
     now = _utc(as_of)
-    approved = store.rows(approved_only=True)
+    approved = [r for r in store.rows(approved_only=True) if allowed is None or allowed(r)]
     articles = []
-    for row in rolling_rows(store, now, days)[:5]:
+    for row in rolling_rows(store, now, days, allowed)[:5]:
         cutoff = now.timestamp() - days * 86400
         candidates = []
         for other in approved:
@@ -62,21 +65,25 @@ def render(store, as_of=None, days=365):
             supports.append({"url": url, "publisher": other.get("publisher"), "published": other.get("published")})
         articles.append({"title": row.get("title"), "publisher": row.get("publisher"), "published": row.get("published"),
                          "url": row.get("url"), "source_url": row.get("source_url"), "image_url": _public_image(row),
-                         "status": row.get("incident_status"), "supporting_sources": supports})
-    return {"schema_version": "1.0", "generated_at": now.isoformat(), "articles": articles}
+                         "status": row.get("incident_status"), "location": row.get("location_label") or None,
+                         "supporting_sources": supports})
+    return {"schema_version": SCHEMA_VERSION, "generated_at": now.isoformat(), "articles": articles}
 
 
 def validate(payload):
-    if not isinstance(payload, dict) or set(payload) != {"schema_version", "generated_at", "articles"} or payload["schema_version"] != "1.0":
+    if not isinstance(payload, dict) or set(payload) != {"schema_version", "generated_at", "articles"} or payload["schema_version"] not in CARD_KEYS_BY_SCHEMA:
         raise ValueError("invalid payload")
+    card_keys = CARD_KEYS_BY_SCHEMA[payload["schema_version"]]
     generated = _instant(payload["generated_at"])
     if not isinstance(payload["articles"], list):
         raise ValueError("invalid articles")
     dates, seen = [], set()
     for card in payload["articles"]:
-        if not isinstance(card, dict) or set(card) != CARD_KEYS:
+        if not isinstance(card, dict) or set(card) != card_keys:
             raise ValueError("invalid card")
         if not all(isinstance(card[k], str) for k in ("title", "publisher", "published", "url", "source_url", "status")) or not (card["image_url"] is None or isinstance(card["image_url"], str)):
+            raise ValueError("invalid card types")
+        if "location" in card and not (card["location"] is None or isinstance(card["location"], str)):
             raise ValueError("invalid card types")
         date = _instant(card["published"]); dates.append(date)
         if not _external(card["url"]) or not _external(card["source_url"]) or not _external(card["image_url"], True):
@@ -104,8 +111,31 @@ def _atomic(path, data):
         if tmp and os.path.exists(tmp): os.unlink(tmp)
 
 
-def publish(store, output, as_of=None, days=365, dry_run=False):
-    payload = render(store, as_of, days); validate(payload)
+def current_release(output):
+    """Return (release_id, payload) of the release the manifest points to, or None if missing or not intact."""
+    try:
+        with open(os.path.join(output, "manifest.json"), encoding="utf-8") as handle:
+            manifest = json.load(handle)
+        release = manifest["release"]
+        if not isinstance(release, str) or not release.startswith("releases/"):
+            return None
+        with open(os.path.join(output, release), "rb") as handle:
+            data = handle.read()
+        if hashlib.sha256(data).hexdigest() != manifest["sha256"]:
+            return None
+        payload = json.loads(data)
+        validate(payload)
+        return release.split("/")[1], payload
+    except (OSError, ValueError, KeyError, TypeError, IndexError):
+        return None
+
+
+def publish(store, output, as_of=None, days=365, dry_run=False, allowed=None):
+    payload = render(store, as_of, days, allowed); validate(payload)
+    current = current_release(os.path.abspath(output))
+    # Same cards, newer timestamp: keep serving the current release instead of minting a new one every run.
+    if current and current[1] != payload and current[1]["articles"] == payload["articles"] and current[1]["schema_version"] == payload["schema_version"]:
+        return current[0]
     data = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
     rid = hashlib.sha256(data).hexdigest()[:16]
     if dry_run: return rid
