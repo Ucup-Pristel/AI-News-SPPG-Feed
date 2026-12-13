@@ -25,8 +25,12 @@ Publikasi **otomatis penuh, tanpa antrean review** (keputusan proyek Desember 20
 2. Menyebut gangguan kesehatan (keracunan, mual, muntah, diare, dirawat, dilarikan ke RS, KLB, dll.).
 3. Menyebut lokasi kejadian di Bandung Raya (nama kab/kota atau salah satu dari 106 kecamatan menurut Kepmendagri 2025) dan **tidak** menyebut lokasi di luar Bandung Raya. Lokasi kantor media/dateline ("BANDUNG, KOMPAS.com") tidak dihitung.
 4. Bukan berita pencegahan, kebijakan, atau riset tanpa korban.
+5. Tautannya menuju artikel, bukan halaman tag, topik, pencarian, atau indeks. URL yang path-nya kosong atau memuat segmen `tag`, `tags`, `topik`, `topic`, `topics`, `label`, `search`, `cari`, `pencarian`, atau `indeks` berstatus `irrelevant`, walaupun judul dan cuplikannya terbaca seperti laporan kejadian.
+6. Tidak memuat bantahan eksplisit bahwa kasusnya berasal dari MBG ("bukan akibat MBG", "tidak terkait MBG", "bantah keracunan ... akibat MBG"). Berita seperti itu berstatus `uncertain`.
 
-Yang tidak lolos berstatus `uncertain` (disimpan untuk audit, **tidak pernah** tampil) atau `irrelevant` (tidak disimpan). Contoh yang sengaja ditolak: kasus di Cirebon yang ditulis media berbasis Bandung, berita yang menyebut Bandung Barat dan Pati sekaligus, "Cisarua" tanpa keterangan kabupaten (ada Cisarua di Bogor), berita pencegahan "Cegah keracunan MBG, Pemkot Bandung ...".
+Yang tidak lolos berstatus `uncertain` (disimpan untuk audit, **tidak pernah** tampil) atau `irrelevant` (tidak disimpan). Contoh yang sengaja ditolak: kasus di Cirebon yang ditulis media berbasis Bandung, berita yang menyebut Bandung Barat dan Pati sekaligus, "Cisarua" tanpa keterangan kabupaten (ada Cisarua di Bogor), berita pencegahan "Cegah keracunan MBG, Pemkot Bandung ...", halaman tag seperti `liputan6.com/tag/keracunan-massal`, dan berita bantahan seperti "Kasus keracunan siswa di Bandung, Mensos: Bukan akibat MBG".
+
+Semua baris yang tersimpan dinilai ulang pada setiap run. Baris yang pernah lolos lalu ditolak aturan yang lebih baru tidak dihapus: persetujuan otomatisnya ditarik (`unreviewed`), kartunya hilang dari rilis berikutnya, dan keputusan beserta alasannya tetap tercatat di branch `data`.
 
 Label status di kartu ditentukan dari kata-kata judul/lede dan tidak pernah lebih tinggi dari "dalam penyelidikan":
 
