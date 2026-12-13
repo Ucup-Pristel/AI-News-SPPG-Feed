@@ -163,3 +163,71 @@ def test_monitor_keeps_a_source_whose_feed_needs_repair(tmp_path):
     assert [(r["title"], r["review_status"]) for r in store.rows()] == [
         ("Puluhan Siswa di Kota Cimahi Keracunan MBG", "auto_approved")]
     store.close()
+
+
+# The steps of the repair one at a time. parse_feed() alone cannot tell them apart: titles and summaries are unescaped
+# once more by the HTML clean-up, which hides an "&" that was escaped where it should have been kept, and the reverse.
+@pytest.mark.parametrize("broken,repaired", [
+    ("<a>x\x08y\x00z\x0b</a>", "<a>xyz</a>"),                                   # dropped, not replaced by a space
+    ("<a>x￾y￿</a>", "<a>xy</a>"),                                     # not only the control characters
+    ("<a><![CDATA[x\x08y]]></a>", "<a><![CDATA[xy]]></a>"),                     # in CDATA too: as fatal there
+    ("<a>\t\n\r ퟿�\U00010000</a>", None),                       # everything XML 1.0 allows stays
+    ("<a>x&nbsp;y &copy; &eacute;</a>", "<a>x&#160;y &#169; &#233;</a>"),
+    ("<a>&NotEqualTilde; &AMP;</a>", "<a>&#8770;&#824; &#38;</a>"),             # two code points; an HTML-only spelling
+    ("<a>&amp; &lt; &gt; &quot; &apos;</a>", None),
+    ("<a>&#65; &#x41; &#x10FFFF; &#9;</a>", None),
+    ("<a>&#0; &#8; &#x1F; &#xD800; &#xFFFE; &#x110000; &#X41;</a>",
+     "<a>&amp;#0; &amp;#8; &amp;#x1F; &amp;#xD800; &amp;#xFFFE; &amp;#x110000; &amp;#X41;</a>"),
+    ("<a>A & B &foo; &nbsp R&D</a>", "<a>A &amp; B &amp;foo; &amp;nbsp R&amp;D</a>"),
+    ("<a><![CDATA[A & B]]> & <![CDATA[C &nbsp; D]]> &nbsp;</a>", "<a><![CDATA[A & B]]> &amp; <![CDATA[C &nbsp; D]]> &#160;</a>"),
+])
+def test_each_repair_step(broken, repaired):
+    result = collector._repair_xml(broken)
+    assert result == (broken if repaired is None else repaired)
+    ET.fromstring(result)       # and what comes out is well-formed
+
+
+def test_text_comes_from_the_bytes_not_from_the_declaration():
+    for declaration in (b'<?xml version="1.0" encoding="ISO-8859-1"?>', b"<?xml version='1.0' encoding='ISO-8859-1'?>"):
+        # Bytes that are valid UTF-8 are UTF-8, whatever the declaration says; other bytes are read as declared.
+        assert parse_feed(feed("<title>Café & Teh</title>".encode("utf-8"), declaration))[0].title == "Café & Teh"
+        assert parse_feed(feed("<title>Café & Teh</title>".encode("latin-1"), declaration))[0].title == "Café & Teh"
+    utf16 = ('<?xml version="1.0" encoding="UTF-16"?>' + feed("<title>Café & Teh</title>".encode()).decode()).encode("utf-16")
+    assert parse_feed(utf16)[0].title == "Café & Teh"
+    assert parse_feed(feed(b"<title>Cafe & Teh</title>").decode())[0].title == "Cafe & Teh"     # text is taken as it is
+    # A declaration that names no codec, or one the bytes do not fit, is not fatal either.
+    assert collector._decode(b'<?xml version="1.0" encoding="x-nope"?><a>Caf\xe9</a>').endswith("<a>Caf�</a>")
+    assert collector._decode(b'<?xml version="1.0" encoding="US-ASCII"?><a>Caf\xe9</a>').endswith("<a>Caf�</a>")
+
+
+def test_a_feed_that_parses_is_read_as_declared(monkeypatch):
+    def refuse(payload):
+        raise AssertionError("a feed that parses was decoded for repair")
+    monkeypatch.setattr(collector, "_decode", refuse)
+    declaration = b'<?xml version="1.0" encoding="ISO-8859-1"?>'
+    assert parse_feed(feed("<title>Café</title>".encode("latin-1"), declaration))[0].title == "Café"
+    # UTF-8 bytes under a Latin-1 declaration are a well-formed Latin-1 feed. What the parser makes of it is unchanged.
+    assert parse_feed(feed("<title>Café</title>".encode("utf-8"), declaration))[0].title == "CafÃ©"
+
+
+def test_only_a_page_that_starts_as_html_is_html():
+    item = b"<item><title>Judul</title><link>https://news.example/a</link></item>"
+    old_rss = (b'<?xml version="1.0"?>\n<!DOCTYPE rss PUBLIC "-//Netscape Communications//DTD RSS 0.91//EN" '
+               b'"http://my.netscape.com/publish/formats/rss-0.91.dtd">\n<rss><channel>' + item + b"</channel></rss>")
+    embedded = b"<rss><channel><description><![CDATA[<html><body>Kanal</body></html>]]></description>" + item + b"</channel></rss>"
+    for payload in (old_rss, old_rss.split(b"\n", 1)[1], embedded):      # the second one starts with its DOCTYPE
+        assert [a.title for a in parse_feed(payload)] == ["Judul"]
+    for payload in (b"<!DOCTYPE  html><html></html>", b"<!doctype\nhtml>\n<html></html>", b"\r\n\t <html lang=\"id\"></html>"):
+        with pytest.raises(ValueError, match="^respons HTML, bukan RSS$"):
+            parse_feed(payload)
+
+
+def test_content_type_is_cut_down_before_it_is_reported():
+    def errors_for(headers):
+        return collect("https://news.example/rss", fetch=lambda request, timeout=10: Response(b"<html></html>", headers),
+                       retries=0, backoff=0)[1]
+    hostile = "text/html\r\n::error::x\x1b[31m✓" + "A" * 200
+    assert errors_for({"Content-Type": hostile}) == [
+        "respons HTML, bukan RSS (content-type: " + ("text/html::error::x[31m" + "A" * 200)[:80] + ")"]
+    for headers in ({}, {"Content-Type": None}, {"Content-Type": " \t "}):
+        assert errors_for(headers) == ["respons HTML, bukan RSS"]

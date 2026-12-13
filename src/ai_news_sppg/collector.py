@@ -43,7 +43,8 @@ _HTML_START=re.compile(rb'(?:\xef\xbb\xbf)?\s*<(?:!doctype\s+html|html)(?![a-z0-
 _XML_ENCODING=re.compile(rb'(?:\xef\xbb\xbf)?\s*<\?xml[^>]*?encoding\s*=\s*["\']([A-Za-z][A-Za-z0-9._-]*)["\']')
 _XML_INVALID=re.compile('[^\t\n\r\x20-퟿-�\U00010000-\U0010ffff]')
 # "&", with the reference it starts if there is one. Lengths are bounded (the longest HTML entity name has 31 letters).
-_AMPERSAND=re.compile(r'&(?:(#[0-9]{1,8}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{0,31});)?')
+# XML writes hexadecimal references with a small "x" only, so "&#X41;" starts none.
+_AMPERSAND=re.compile(r'&(?:(#[0-9]{1,8}|#x[0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{0,31});)?')
 _XML_ENTITIES=frozenset({'amp','lt','gt','quot','apos'})
 def _is_html(payload):
     head=payload[:512]
@@ -68,7 +69,7 @@ def _reference(match):
     name=match.group(1)
     if name is None: return '&amp;'
     if name[0]=='#':
-        code=int(name[2:],16) if name[1] in 'xX' else int(name[1:])
+        code=int(name[2:],16) if name[1]=='x' else int(name[1:])
         return match.group(0) if _xml_char(code) else '&amp;'+match.group(0)[1:]
     if name in _XML_ENTITIES: return match.group(0)
     text=html5.get(name+';')
