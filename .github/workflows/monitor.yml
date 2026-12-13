@@ -39,6 +39,11 @@ jobs:
       - name: Simpan state ke branch data
         run: scripts/state-branch.sh commit state
 
+      # Safety net: stage() already writes folders 0755 and files 0644, but Pages rejects an artifact that
+      # others cannot read (deployment_perms_error). Any fix made here shows up as a warning.
+      - name: Pastikan situs bisa dibaca semua orang
+        run: chmod -c -R a+rX _site | while read -r line; do echo "::warning title=Izin file diperbaiki::$line"; done
+
       - name: Upload situs feed
         uses: actions/upload-pages-artifact@v5
         with:

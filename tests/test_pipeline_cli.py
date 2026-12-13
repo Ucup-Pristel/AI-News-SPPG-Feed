@@ -1,4 +1,6 @@
 import json
+import os
+import stat
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -49,6 +51,29 @@ def test_stage_serves_every_intact_release_and_escapes_feed_text(tmp_path):
     assert json.loads((out / "manifest.json").read_text())["release"] == f"releases/{new}/top5.json"
     assert b"innerHTML" not in INDEX and b"textContent" in INDEX
     store.close()
+
+
+def test_stage_output_is_world_readable_whatever_the_umask(tmp_path):
+    # GitHub Pages rejects an artifact that "others" cannot read (deployment_perms_error), and the staging
+    # folder comes from TemporaryDirectory, which is 0700 whatever the umask.
+    store = Store(str(tmp_path / "db.sqlite3"))
+    seed(store)
+    site = tmp_path / "site"
+    release = publish(store, str(site), AS_OF)
+    store.close()
+    out = tmp_path / "_site"
+    previous = os.umask(0o077)
+    try:
+        stage(str(site), str(out))
+    finally:
+        os.umask(previous)
+    modes = {}
+    for directory, _, files in os.walk(out):
+        for path in [directory, *(os.path.join(directory, name) for name in files)]:
+            modes[Path(path).relative_to(out).as_posix()] = oct(stat.S_IMODE(os.stat(path).st_mode))
+    folders = (".", "releases", f"releases/{release}")
+    files = ("index.html", ".nojekyll", "manifest.json", f"releases/{release}/top5.json")
+    assert modes == {**dict.fromkeys(folders, "0o755"), **dict.fromkeys(files, "0o644")}
 
 
 def test_cli_backfill_publish_stage_and_state(tmp_path, capsys):

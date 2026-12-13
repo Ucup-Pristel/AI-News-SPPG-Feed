@@ -65,6 +65,17 @@ def _releases(root):
         yield f"releases/{name}/top5.json"
 
 
+def _make_public(root):
+    """Folders 0755 and files 0644, whatever the umask. GitHub Pages rejects an artifact that others cannot
+    read (deployment_perms_error), and the staging folder from TemporaryDirectory starts as 0700."""
+    os.chmod(root, 0o755)
+    for directory, folders, files in os.walk(root):
+        for name in folders:
+            os.chmod(os.path.join(directory, name), 0o755)
+        for name in files:
+            os.chmod(os.path.join(directory, name), 0o644)
+
+
 def stage(source, output):
     parent = os.path.dirname(os.path.abspath(output)) or "."
     os.makedirs(parent, exist_ok=True)
@@ -75,10 +86,9 @@ def stage(source, output):
             shutil.copyfile(os.path.join(source, release), os.path.join(temp, release))
         shutil.copyfile(os.path.join(source, "manifest.json"), os.path.join(temp, "manifest.json"))
         for name, data in (("index.html", INDEX), (".nojekyll", b"")):
-            path = os.path.join(temp, name)
-            with open(path, "wb") as f:
+            with open(os.path.join(temp, name), "wb") as f:
                 f.write(data)
-            os.chmod(path, 0o644)
+        _make_public(temp)
         _check(temp)
         backup = output + ".old"
         if os.path.exists(backup):
