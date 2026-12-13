@@ -30,6 +30,8 @@ Publikasi **otomatis penuh, tanpa antrean review** (keputusan proyek Desember 20
 
 Yang tidak lolos berstatus `uncertain` (disimpan untuk audit, **tidak pernah** tampil) atau `irrelevant` (tidak disimpan). Contoh yang sengaja ditolak: kasus di Cirebon yang ditulis media berbasis Bandung, berita yang menyebut Bandung Barat dan Pati sekaligus, "Cisarua" tanpa keterangan kabupaten (ada Cisarua di Bogor), berita pencegahan "Cegah keracunan MBG, Pemkot Bandung ...", halaman tag seperti `liputan6.com/tag/keracunan-massal`, dan berita bantahan seperti "Kasus keracunan siswa di Bandung, Mensos: Bukan akibat MBG".
 
+Semua baris yang tersimpan dinilai ulang pada setiap run. Baris yang pernah lolos lalu ditolak aturan yang lebih baru tidak dihapus: persetujuan otomatisnya ditarik (`unreviewed`), kartunya hilang dari rilis berikutnya, dan keputusan beserta alasannya tetap tercatat di branch `data`.
+
 Label status di kartu ditentukan dari kata-kata judul/lede dan tidak pernah lebih tinggi dari "dalam penyelidikan":
 
 | `status` | Arti |

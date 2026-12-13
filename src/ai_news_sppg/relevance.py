@@ -153,7 +153,8 @@ def classify(article: Article) -> Result:
         return result("uncertain", "lokasi hanya dari dateline")
     if where.status != "in":
         return result("uncertain", "lokasi kejadian tidak disebut")
-    # Last, so that it only ever turns a would-be ``relevant`` into ``uncertain``.
+    # Last, so that it only ever turns a would-be ``relevant`` into ``uncertain``. ``text`` is the title and the lede
+    # as screened above, so "rumah sakit" counts as one word here.
     if denies_programme(text):
         return result("uncertain", DENIAL)
     return result("relevant", "MBG + gangguan kesehatan + lokasi Bandung Raya")

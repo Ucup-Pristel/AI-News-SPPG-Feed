@@ -76,6 +76,94 @@ def test_reports_and_other_negations_are_not_denials(text):
     assert not denies_programme(text)
 
 
+# The word lists of both rules, written out again on purpose instead of imported: a word that is dropped from
+# relevance.py, or a bound that moves, must fail a test here.
+SEGMENTS = ("tag", "tags", "topik", "topic", "topics", "label", "search", "cari", "pencarian", "indeks")
+LINKS = ("ada", "berasal", "bersumber", "disebabkan", "diakibatkan", "kaitan", "kaitannya", "hubungan", "hubungannya",
+         "terkait", "berkaitan", "berhubungan", "akibat", "karena", "dari", "oleh", "dengan")
+FILLERS = ("program", "makanan", "menu", "dapur", "paket", "konsumsi", "mengonsumsi", "menyantap", "santap", "penerima")
+CAUSES = ("akibat", "karena", "dari", "berasal dari", "bersumber dari", "disebabkan", "disebabkan oleh", "diakibatkan")
+PROGRAMMES = ("mbg", "makan bergizi gratis", "makanan bergizi gratis", "makan bergizi", "sppg",
+              "satuan pelayanan pemenuhan gizi")
+REBUTTALS = ("bantah", "membantah", "dibantah", "bantahan")
+
+
+@pytest.mark.parametrize("segment", SEGMENTS)
+def test_every_listed_segment_marks_an_index_page(segment):
+    assert is_index_page(f"https://news.example/{segment}/keracunan-mbg")
+    assert is_index_page(f"https://news.example/Kanal/{segment.upper()}/")      # any position, lower-cased first
+    assert not is_index_page(f"https://news.example/berita/{segment}-keracunan-mbg")    # the whole segment only
+    assert not is_index_page(f"https://{segment}.example/berita/keracunan?{segment}=mbg#{segment}")   # the path only
+
+
+def test_index_page_edge_cases():
+    assert is_index_page("https://news.example")            # no path at all
+    assert is_index_page("  https://news.example/tag/mbg\n")
+    for nothing in (None, "", "   "):
+        assert not is_index_page(nothing)
+    assert not is_index_page("http://[::1/tag/keracunan")   # not a URL: left to the other rules
+
+
+@pytest.mark.parametrize("link", LINKS)
+def test_every_linking_word_carries_a_denial(link):
+    assert denies_programme(f"keracunan itu bukan {link} MBG")
+    assert denies_programme(f"keracunan itu tidak {link} MBG")
+    assert denies_programme(f"keracunan itu tak {link} MBG")
+
+
+@pytest.mark.parametrize("filler", FILLERS)
+def test_every_filler_word_may_precede_the_programme(filler):
+    assert denies_programme(f"keracunan itu bukan dari {filler} MBG")
+    assert denies_programme(f"keracunan itu tidak terkait {filler} SPPG")
+    assert denies_programme(f"Dinkes bantah keracunan akibat {filler} MBG")
+
+
+@pytest.mark.parametrize("programme", PROGRAMMES)
+def test_every_programme_term_can_be_denied(programme):
+    assert denies_programme(f"keracunan itu bukan akibat {programme}")
+    assert denies_programme(f"Keracunan itu tidak terkait {programme.upper()}, kata Dinkes")
+    assert denies_programme(f"Dinkes bantah keracunan berasal dari {programme}.")
+
+
+@pytest.mark.parametrize("rebuttal", REBUTTALS)
+@pytest.mark.parametrize("cause", CAUSES)
+def test_every_rebuttal_form_with_every_cause_word(rebuttal, cause):
+    # Four words in between, the most the pattern allows, so that "berasal dari" cannot pass as "berasal" + "dari".
+    assert denies_programme(f"Dinkes {rebuttal} keracunan puluhan siswa itu {cause} MBG")
+
+
+def test_denial_patterns_keep_their_bounds():
+    # 1. "bukan" + 0-4 linking words + 0-2 filler words + programme
+    assert denies_programme("bukan MBG")
+    assert denies_programme("bukan ada kaitannya dengan dari MBG")
+    assert not denies_programme("bukan ada kaitannya dengan dari oleh MBG")
+    assert denies_programme("bukan dari program menu MBG")
+    assert not denies_programme("bukan dari program menu dapur MBG")
+    # 2. "tidak"/"tak" + 1-4 linking words + 0-2 filler words + programme
+    assert not denies_programme("tidak MBG") and not denies_programme("tak menu MBG")
+    assert denies_programme("tidak ada kaitannya dengan dari MBG")
+    assert not denies_programme("tidak ada kaitannya dengan dari oleh MBG")
+    assert denies_programme("tak terkait program menu MBG")
+    assert not denies_programme("tak terkait program menu dapur MBG")
+    # 3. rebuttal + 0-4 words of any kind + cause word + 0-2 filler words + programme
+    assert denies_programme("Dinkes bantah akibat MBG")
+    assert denies_programme("Dinkes bantah satu dua tiga empat akibat MBG")
+    assert not denies_programme("Dinkes bantah satu dua tiga empat lima akibat MBG")
+    assert denies_programme("Dinkes bantah keracunan akibat program menu MBG")
+    assert not denies_programme("Dinkes bantah keracunan akibat program menu dapur MBG")
+
+
+@pytest.mark.parametrize("text", [
+    "Puluhan siswa keracunan usai santap nasi kotak dari dapur SPPG",   # "tak" inside "kotak" is not a negation
+    "Siswa mual setelah kontak dengan makanan MBG",
+    "Tidak semua siswa keracunan MBG dirawat",                          # the words after "tidak" must be linking words
+    "Siswa yang tidak menyantap menu MBG tidak mengalami gejala",       # filler words alone do not link
+    "Keracunan itu bukan akibat MBGX",                                  # a longer word is not the programme
+])
+def test_words_are_matched_whole_and_in_their_own_slot(text):
+    assert not denies_programme(text)
+
+
 # Synthetic listing: the title and snippet alone read like a report from Bandung Raya.
 LISTING = ("Keracunan Massal",
            "Kumpulan berita keracunan massal usai menyantap menu MBG di Kabupaten Bandung Barat.")
