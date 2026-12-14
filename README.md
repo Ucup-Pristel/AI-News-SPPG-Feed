@@ -1,153 +1,79 @@
 # AI-News SPPG Feed
 
-Pemantau berita otomatis untuk dugaan/kejadian keracunan yang berkaitan dengan program Makan Bergizi Gratis (MBG) di **Bandung Raya** (Kota Bandung, Kabupaten Bandung, Kabupaten Bandung Barat, Kota Cimahi, Kabupaten Sumedang). Hasilnya diterbitkan sebagai feed JSON statis di GitHub Pages dan ditampilkan di bagian "Berita terkini" pada [sigma-b.live](https://www.sigma-b.live/) (repo frontend: [nrvaa/tpbw](https://github.com/nrvaa/tpbw)).
+Pemantau laporan media tentang dugaan keracunan terkait Makan Bergizi Gratis (MBG) di Bandung Raya. [SIGMA-B](https://github.com/nrvaa/tpbw) membaca rilis JSON ketika halaman dibuka. Berita baru tidak memerlukan perubahan kode di repo website.
 
-Feed publik: `https://ucup-pristel.github.io/AI-News-SPPG-Feed/manifest.json`
+## Menjalankan satu siklus lokal
 
-## Cara kerja
-
-```text
-GitHub Actions (tiap 3 jam)
-  -> ambil RSS: Bing News (pencarian lintas media), ANTARA Jabar, detikJabar, Tribun Jabar
-  -> normalisasi URL, buang parameter pelacak, gabungkan artikel yang sama dari beberapa sumber
-  -> classifier: isu MBG + gangguan kesehatan + lokasi kejadian di Bandung Raya
-  -> publikasi otomatis untuk yang lolos aturan ketat; kelompokkan artikel per insiden
-  -> rilis immutable releases/<id>/top5.json + manifest.json + status.json
-  -> deploy ke GitHub Pages; state disimpan di branch `data`
-Website sigma-b.live mengambil manifest saat halaman dibuka (tanpa redeploy website).
-```
-
-## Kebijakan publikasi
-
-Publikasi **otomatis penuh, tanpa antrean review** (keputusan proyek Desember 2026). Karena tidak ada manusia di tengah, aturan `relevant` sengaja ketat:
-
-1. Menyebut program (MBG, makan bergizi gratis, SPPG).
-2. Menyebut gangguan kesehatan (keracunan, mual, muntah, diare, dirawat, dilarikan ke RS, KLB, dll.).
-3. Menyebut lokasi kejadian di Bandung Raya (nama kab/kota atau salah satu dari 106 kecamatan menurut Kepmendagri 2025) dan **tidak** menyebut lokasi di luar Bandung Raya. Lokasi kantor media/dateline ("BANDUNG, KOMPAS.com") tidak dihitung.
-4. Bukan berita pencegahan, kebijakan, atau riset tanpa korban.
-
-Yang tidak lolos berstatus `uncertain` (disimpan untuk audit, **tidak pernah** tampil) atau `irrelevant` (tidak disimpan). Contoh yang sengaja ditolak: kasus di Cirebon yang ditulis media berbasis Bandung, berita yang menyebut Bandung Barat dan Pati sekaligus, "Cisarua" tanpa keterangan kabupaten (ada Cisarua di Bogor), berita pencegahan "Cegah keracunan MBG, Pemkot Bandung ...".
-
-Label status di kartu ditentukan dari kata-kata judul/lede dan tidak pernah lebih tinggi dari "dalam penyelidikan":
-
-| `status` | Arti |
-|---|---|
-| `reported` | Dilaporkan media |
-| `suspected` | Media menyebut dugaan/diduga |
-| `under_investigation` | Ada pemeriksaan sampel/lab/penyelidikan |
-| `confirmed` | Hanya lewat kurasi manual dari sumber resmi |
-
-Feed hanya memuat judul, nama media, tanggal, lokasi, dan tautan ke artikel asli. Feed tidak menyimpulkan penyebab dan tidak mengaitkan berita dengan titik SPPG tertentu.
-
-### Menyembunyikan berita yang keliru
-
-Edit `config/blocklist.json` di branch `main` (bisa lewat web GitHub), lalu jalankan workflow secara manual atau tunggu run berikutnya:
-
-```json
-{"entries": [{"url": "https://media.example/berita-yang-salah", "reason": "lokasi kejadian ternyata di Garut"}]}
-```
-
-## Setup sekali di GitHub
-
-1. Merge branch ini ke `main` (jadwal cron hanya berjalan dari branch default).
-2. **Settings > Pages > Build and deployment > Source: GitHub Actions.**
-3. **Actions > Monitor berita MBG Bandung Raya > Run workflow** untuk run pertama. Run ini membuat branch `data` dan menerbitkan feed.
-4. Cek `https://ucup-pristel.github.io/AI-News-SPPG-Feed/` (daftar sederhana) dan `.../status.json` (kesehatan sumber).
-
-GitHub mengirim email bila workflow gagal, termasuk bila semua sumber tidak bisa diakses. Di repo publik, GitHub menonaktifkan workflow terjadwal setelah 60 hari tanpa aktivitas repo; bila ada email pemberitahuan itu, aktifkan lagi lewat tab Actions.
-
-## Kontrak feed
-
-`manifest.json` menunjuk rilis immutable dan menyimpan SHA-256-nya:
-
-```json
-{"release": "releases/<id>/top5.json", "sha256": "<sha256 isi rilis>"}
-```
-
-Rilis (`schema_version` `1.1`, maksimal 5 insiden terbaru dalam 365 hari, terbaru di atas):
-
-```json
-{
-  "schema_version": "1.1",
-  "generated_at": "ISO-8601",
-  "articles": [{
-    "title": "Judul dari media",
-    "publisher": "Nama media",
-    "published": "ISO-8601",
-    "url": "https://media/artikel",
-    "source_url": "https://media/artikel",
-    "image_url": null,
-    "status": "suspected",
-    "location": "Cipongkor, Kab. Bandung Barat",
-    "supporting_sources": [{"url": "...", "publisher": "...", "published": "..."}]
-  }]
-}
-```
-
-Rilis baru hanya dibuat bila isi kartu berubah. Rilis lama tetap dilayani sehingga klien yang menyimpan manifest lama tidak mendapat 404. `status.json` berisi waktu pemeriksaan terakhir dan status tiap sumber.
-
-`audit.json` (dari `monitor --audit-output`) mencatat cara pemeriksaan terakhir membaca setiap item yang menyebut MBG/SPPG atau gangguan kesehatan, apa pun keputusannya, supaya penolakan bisa diaudit. Item yang tidak menyebut keduanya dilewati. Item tanpa tanggal atau di luar jendela 365 hari tidak diklasifikasi, jadi hanya dihitung di `status.json`. Satu artikel bisa muncul lebih dari sekali bila ditemukan beberapa kueri atau sumber, sehingga jumlah `relevant` dan `uncertain` sama dengan `counts` di `status.json`. Keputusan di sini dibaca dari teks yang terlihat pada pemeriksaan itu; kartu publik memakai teks yang tersimpan saat artikel pertama kali ditemukan. `location` terisi bila classifier menemukan lokasi kejadian di Bandung Raya, juga untuk item `uncertain`.
-
-```json
-{
-  "schema_version": "1.0",
-  "checked_at": "ISO-8601",
-  "items": [{
-    "title": "Judul dari media",
-    "url": "https://media/artikel",
-    "publisher": "Nama media",
-    "published": "ISO-8601",
-    "source_id": "bing-news",
-    "decision": "uncertain",
-    "reasons": ["pencegahan/kebijakan/riset, bukan laporan kejadian"],
-    "location": "Kota Bandung"
-  }]
-}
-```
-
-## Pengembangan lokal
-
-Butuh Python 3.12+ dan [uv](https://docs.astral.sh/uv/). Tidak ada dependency runtime di luar standard library.
+Siapkan Python 3.12 atau lebih baru, Bash dan akses ke RSS. Jalur utama menggunakan pustaka standar Python. Jalankan dari direktori repo feed.
 
 ```sh
-uv sync --extra dev
-uv run pytest -q
-uv run python -m ai_news_sppg doctor --sources config/sources.json --blocklist config/blocklist.json
+scripts/run-monitor.sh state _site
+python3 -m http.server 8000 --bind 127.0.0.1 --directory _site
 ```
 
-Simulasi satu siklus dari fixture (tanpa jaringan):
+Buka [pembaca lokal](http://127.0.0.1:8000/). Direktori `state` menyimpan arsip kerja. Gunakan kembali direktori ini agar riwayat, keputusan model, dan penarikan tersimpan. `_site` khusus hasil publik dan diganti setiap siklus. Jangan gunakan direktori yang berisi berkas lain sebagai tujuan. Skrip lokal tidak melakukan push atau deploy.
+
+Saat memulai tanpa arsip, hasil bergantung pada jangkauan RSS saat itu. Untuk mencoba migrasi dengan salinan Git yang sudah mempunyai `origin/data`, gunakan direktori baru yang terpisah.
 
 ```sh
-uv run python -m ai_news_sppg backfill --db demo.sqlite3 --offline-fixture tests/fixtures/publisher_rss.xml --source contoh --days 3650
-uv run python -m ai_news_sppg publish --db demo.sqlite3 --output site --blocklist config/blocklist.json
-uv run python -m ai_news_sppg stage --input site --output _site
-python3 -m http.server --directory _site 8000
+mkdir state-migrasi
+git archive origin/data | tar -x -C state-migrasi
+scripts/run-monitor.sh state-migrasi _site
 ```
 
-Satu siklus live persis seperti di Actions (butuh internet):
+## Aturan pemilihan
+
+1. Baca judul dan cuplikan RSS dari ANTARA Jabar, detikJabar, Tribun Jabar, Bing News, dan Google News. Daftar kueri tersedia di `config/sources.json`. Pencarian tambahan berjalan saat arsip kosong dan pada jam 01 WIB. Pemantau tidak mengunduh isi halaman artikel.
+2. Pastikan ada URL HTTPS langsung ke artikel Kompas, detik, Tempo, ANTARA, Tribun Jabar, Pikiran Rakyat, BeritaSatu, CNN Indonesia, atau Liputan6. Nama penerbit ditentukan dari domain dan pola URL. Tautan agregator tanpa tujuan eksplisit, tag, indeks, dan tanggal terbit yang hilang atau di masa depan dilewati.
+3. Lokasi kejadian harus berada di Kota Bandung, Kabupaten Bandung, Kabupaten Bandung Barat, Kota Cimahi, atau Kecamatan Jatinangor, Cimanggung, Sukasari, Tanjungsari, dan Pamulihan di Kabupaten Sumedang. Nama Sumedang saja tidak cukup. Kota asal penulisan, lokasi yang ambigu, dan lokasi campuran tidak dapat dijadikan bukti.
+4. Harus ada hubungan yang jelas antara program dan gangguan kesehatan. Satu media yang memenuhi syarat cukup. Pencegahan, pembahasan umum, atau bantahan tidak ditampilkan. Judul dan tautan berisiko memuat identitas ditahan. Cuplikan dibatasi 400 karakter dan disaring sebelum disimpan atau dikirim ke model.
+5. Sistem mengelompokkan laporan menggunakan petunjuk waktu, tempat, sekolah, dan korban. Untuk laporan tanpa tanggal kejadian, rentang pencocokan dibatasi empat hari. Tanggal kejadian eksplisit membantu mengaitkan tindak lanjut yang terbit lebih lama. Koreksi tegas yang dapat dikaitkan secara unik menarik kelompok terkait secara otomatis. Identitas penarikan disimpan agar laporan lama tidak muncul kembali.
+6. Rilis memuat paling banyak lima kejadian. Urutannya mengikuti tanggal kejadian yang jelas, atau waktu laporan pertama yang diketahui. Artikel terbaru mewakili satu kelompok dan artikel sebelumnya menjadi sumber pendukung. Tidak ada batas umur berita. Jika tidak ada perubahan, rilis tetap sama. Koreksi dan pencabutan dapat mengurangi jumlah kartu.
+
+Status dibatasi pada **Dilaporkan media**, **Dugaan**, dan **Dalam penyelidikan**. Tidak ada panel persetujuan, foto, ringkasan AI, atribusi ke titik SPPG, atau klaim bahwa penyebab sudah dipastikan.
+
+## Gemini opsional
+
+`gemini-3.5-flash-lite` hanya menerima judul dan cuplikan tersaring yang lolos aturan lokal. Hasil harus memuat keputusan terstruktur serta kutipan yang cocok dengan input. Model tidak dapat meloloskan laporan yang ditolak aturan lokal. Keputusan sah disimpan berdasarkan isi teks, model, dan versi kebijakan. Laporan yang belum mendapat keputusan dapat dicoba lagi pada siklus berikutnya.
+
+- `GEMINI_API_KEY` dibaca dari lingkungan proses backend. Jangan menaruh kunci di Git, browser, URL, atau log. Skrip tidak memuat berkas lingkungan secara otomatis.
+- Maksimal delapan permintaan per siklus, jeda minimal enam detik, batas waktu jaringan sepuluh detik per permintaan. Tidak ada perpindahan otomatis ke model lain. Untuk target biaya nol, gunakan proyek dengan penagihan nonaktif. Kode tidak bisa memeriksa paket akun.
+- Tanpa kunci, ketika layanan gagal, atau ketika kuota habis, aturan cadangan mensyaratkan bukti tambahan tentang korban dan lokasi kejadian. Keputusan sah yang menolak laporan tetap dihormati.
+
+## Kontrak v1.2
+
+`manifest.json` menyimpan `sha256` dan `release`. Berkas `releases/<16 digit awal SHA-256>/top5.json` berisi `schema_version`, `generated_at`, dan `articles`. Hanya rilis aktif yang masuk ke direktori web. Arsip kerja dan riwayat penarikan tidak disalin ke sana.
+
+| Kolom kartu | Keterangan |
+| --- | --- |
+| `incident_id` | Identitas kelompok untuk deduplikasi |
+| `title`, `publisher`, `url`, `source_url` | Judul asli dan tautan artikel utama |
+| `published`, `first_reported` | Waktu terbit artikel utama dan laporan paling awal, lengkap dengan zona waktu |
+| `incident_date` | Hari kejadian dalam WIB, format YYYY-MM-DD atau null |
+| `location`, `status` | Wilayah dan salah satu dari `reported`, `suspected`, `under_investigation` |
+| `supporting_sources` | Daftar `publisher`, `url` dan `published` untuk artikel lain, terbaru di atas |
+
+`status.json` berisi waktu pemeriksaan, waktu keberhasilan terakhir, SHA-256 rilis, jumlah entri, keadaan setiap sumber dan penggunaan Gemini. `healthy` berarti seluruh permintaan RSS berhasil, `partial` berarti sebagian berhasil, dan `offline` berarti semuanya gagal. Satu artikel bisa ditemukan beberapa kali. Angka `found` tidak menunjukkan jumlah kejadian. Gangguan total saat arsip kosong menghentikan siklus agar tidak membuat rilis kosong palsu.
+
+## Pengujian dan observasi
 
 ```sh
-mkdir -p state && scripts/run-monitor.sh state _site
+uv sync --frozen --extra dev
+.venv/bin/python -m pytest -q
+.venv/bin/python -m ai_news_sppg doctor --sources config/sources.json --blocklist config/blocklist.json --publishers config/publishers.json
+.venv/bin/python scripts/benchmark.py
 ```
 
-## Perintah CLI
+Tolok ukur offline memakai 20 contoh metadata feed tersaring dan 119 contoh sintetis khusus tes. Aturan dasar dan aturan cadangan harus mencapai presisi minimal 95%, recall minimal 85%, dan nol kelolosan pada kelompok kritis. Pengujian ini tidak mengukur kelengkapan pencarian, kualitas keputusan Gemini langsung, atau akurasi di lapangan.
 
-| Perintah | Fungsi |
-|---|---|
-| `monitor --live` | Ambil semua sumber aktif, klasifikasi, terapkan kebijakan publikasi, tulis `--status-output` |
-| `backfill --offline-fixture F` | Sama dengan `monitor`, tetapi dari file RSS/Atom lokal |
-| `publish` | Buat rilis immutable + manifest (`--blocklist` dihormati) |
-| `stage` | Siapkan direktori GitHub Pages (semua rilis utuh + `index.html`) |
-| `state-export` / `state-import` | Simpan/muat state JSON Lines (dipakai branch `data`) |
-| `doctor` | Periksa Python, konfigurasi sumber, blocklist, database |
-| `curate --file F` | Masukkan metadata kurasi manual (tetap perlu `approve`) |
-| `approve ID` / `reject ID` | Review manual |
-| `discover --live` | Discovery HTML ANTARA (nonaktif di konfigurasi produksi) |
-| `export`, `top5`, `stats`, `sources`, `collect`, `run` | Utilitas lama |
+Sebelum produksi, amati 25 pemeriksaan dari jam ke-0 sampai jam ke-24 di direktori kerja terpisah. Biarkan proses berjalan. Setiap pemeriksaan menambah satu baris ke `state-observasi/observations.jsonl`. Periksa kegagalan, keterlambatan, perubahan jumlah kartu, permintaan Gemini, dan konsistensi rilis.
 
-## Batasan
+```sh
+scripts/run-monitor.sh state-observasi _site-observasi --observe
+```
 
-- Classifier berbasis aturan, bukan pemeriksa fakta. Berita yang lokasinya ambigu sengaja dilewatkan, jadi sebagian berita asli bisa tidak tampil.
-- Hasil Bing News bisa tidak lengkap atau berubah. Sumber yang gagal dicatat; data lama tidak dihapus.
-- Branch `data` bersifat publik dan menyimpan ringkasan maksimal 400 karakter per artikel, bukan isi artikel.
-- Gambar hanya diekspor bila berasal dari media RSS penerbit (`enclosure`/`media:*`); thumbnail Bing tidak dipakai.
+Workflow GitHub Actions disiapkan untuk menit ke-17 setiap jam. Jika nanti diaktifkan di repo feed, workflow menyimpan arsip di branch `data` dan menerbitkan direktori hasil melalui GitHub Pages. Branch tersebut mengikuti visibilitas repo. Batasi data yang disimpan dan jangan memasukkan materi uji. Pilih versi website yang mendukung skema 1.2 sebelum mengaktifkan integrasi. Kode lama untuk CLI pengembangan tetap terpisah dari siklus otomatis.
+
+## Batas cakupan
+
+RSS dapat tertunda, hanya berisi sebagian berita, atau mengembalikan URL yang tidak bisa ditelusuri ke artikel asli. Pencocokan lokasi dan penyaringan identitas bersifat konservatif. Artikel valid bisa terlewat. Keberhasilan mengakses kelima sumber tidak menjamin semua kejadian sudah ditemukan.

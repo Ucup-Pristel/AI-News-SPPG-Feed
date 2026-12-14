@@ -61,7 +61,8 @@ def test_rolling_cutoff_future_missing_malformed_and_days_zero(tmp_path):
     add(s, "Future", NOW + timedelta(seconds=1))
     add(s, "Missing date", None)
     add(s, "Malformed date", "not-a-date")
-    assert [r["title"] for r in rolling_rows(s, NOW)] == ["At cutoff"]
+    assert [r["title"] for r in rolling_rows(s, NOW)] == ["At cutoff", "Too old"]
+    assert [r["title"] for r in rolling_rows(s, NOW, days=365)] == ["At cutoff"]
     with pytest.raises(ValueError, match="days must be positive integer"):
         rolling_rows(s, NOW, 0)
     s.close()

@@ -1,0 +1,778 @@
+{
+  "about": "For offline classifier tests only. Labels describe what the RSS metadata reports, never whether an incident or its cause is true. Only incident is positive. Denials, including corrections, must never be counted as incidents.",
+  "labels": {
+    "incident": "RSS wording reports a suspected local illness linked to a programme meal. Follow-ups on the incident count.",
+    "ambiguous": "Incident location is missing, dateline-only, a namesake, or Sumedang without an eligible district.",
+    "outside": "Out-of-scope location, including mixed reports or local referrals from elsewhere.",
+    "tag": "Listing, search results or front page, regardless of wording.",
+    "denial": "An explicit denial or correction, never a positive incident. Whether to retract an earlier report is tested separately.",
+    "prevention": "Prevention, risk, training or certification coverage without a current incident.",
+    "other": "Other topics, no programme link, or no indication of illness from a meal."
+  },
+  "feed_source": "eb2116b2ffb62af792dc3e7d136f46996ab5e545:articles.jsonl (origin/data). IDs refer to article.id. 20 unique headlines from 21 rows, excluding one syndicated duplicate. Snippets trimmed or omitted for privacy and brevity. Several headlines may cover the same event.",
+  "synthetic_source": "Handwritten Indonesian language tests. All synthetic entries are fictional, including the positive examples. They are not news reports. Paths test index rejection on a reserved .invalid host only.",
+  "feed": [
+    {
+      "id": "1a93707d0c246aeb",
+      "label": "outside",
+      "title": "Pemkab Pati tetapkan KLB dugaan keracunan MBG, Bandung Barat pernah lakukan hal serupa",
+      "snippet": "Sebanyak 259 orang diduga mengalami keracunan massal menu MBG di Pati, Jateng."
+    },
+    {
+      "id": "1d2003ffc0a180ac",
+      "label": "prevention",
+      "title": "Setahun Tragedi Keracunan MBG, 174 dari 253 SPPG di Bandung Barat Sudah Kantongi SLHS",
+      "snippet": "Setahun berlalu tragedi keracunan di Cipongkor KBB, 174 dapur SPPG kini sudah memilihi sertifikat SLHS."
+    },
+    {
+      "id": "2ff594863db591f1",
+      "label": "ambiguous",
+      "title": "Kasus Keracunan Terus Berulang, Desakan untuk Menghentikan MBG Menguat",
+      "snippet": "Serangkaian insiden keracunan massal terbaru yang terkait Makan Bergizi Gratis (MBG) kembali memicu seruan untuk menangguhkan atau membatalkan program tersebut, sementara polisi menyelidiki dugaan ..."
+    },
+    {
+      "id": "3263709d62ee4624",
+      "label": "incident",
+      "title": "33 Orang Diduga Keracunan MBG di Padalarang, Sampel Makanan Diperiksa",
+      "snippet": "BANDUNG BARAT, KOMPAS.com - Sampel makanan dari dapur Makan Bergizi Gratis (MBG) di Desa Cipeundeuy, Kecamatan Padalarang, Kabupaten Bandung Barat (KBB), Jawa Barat, dibawa ke laboratorium untuk ..."
+    },
+    {
+      "id": "5895039bd3137a32",
+      "label": "other",
+      "title": "63 Warga Sumedang Keracunan Seusai Santap Makanan Jumat Berkah"
+    },
+    {
+      "id": "6179ca404d64a367",
+      "label": "incident",
+      "title": "43 Siswa dan Guru Keracunan MBG di Cimahi, SPPG Minta Maaf"
+    },
+    {
+      "id": "6c1a60fec1342ab4",
+      "label": "other",
+      "title": "Komisi IX DPR Minta Satgas Dibentuk Buntut Kasus Keracunan MBG"
+    },
+    {
+      "id": "758ecd53bda15f44",
+      "label": "incident",
+      "title": "Korban keracunan MBG Kota Cimahi dari murid TK sampai guru"
+    },
+    {
+      "id": "776ae22dbe20c757",
+      "label": "other",
+      "title": "Siswa Sumedang sambut baik uji coba MBG dengan sistem prasmanan"
+    },
+    {
+      "id": "95af604957cfb65f",
+      "label": "ambiguous",
+      "title": "Keracunan massal pada MBG: Akibat aturan keamanan pangan hanya formalitas?",
+      "snippet": "Keracunan akibat Makan Bergizi Gratis (MBG) tembus 20 ribu kasus sepanjang 2025."
+    },
+    {
+      "id": "972feb1a379056be",
+      "label": "incident",
+      "title": "30 Siswa Sakit Usai Santap MBG, SPPG Padalarang: Penyajian Sudah Sesuai SOP",
+      "snippet": "BANDUNG BARAT, KOMPAS.com - Dapur Satuan Pelayanan Pemenuhan Gizi (SPPG) Padalarang Cipeundeuy, Kabupaten Bandung Barat (KBB), Jawa Barat, mengeklaim proses penyajian dan distribusi Makan Bergizi ..."
+    },
+    {
+      "id": "9f0aed435ecb4691",
+      "label": "other",
+      "title": "Aktivis Suara Ibu Pernah Diintimidasi karena Kritik MBG"
+    },
+    {
+      "id": "b7847c0be7bc3a9e",
+      "label": "other",
+      "title": "Viral pegawai SPPG bercanda lupa ingatan tapi tidak bermaksud sindir korban keracunan MBG, lalu apa tujuannya?"
+    },
+    {
+      "id": "bc924cc291679ccd",
+      "label": "ambiguous",
+      "title": "Lebih dari 3.000 orang, sebagian besar anak-anak, diduga keracunan MBG pada bulan September",
+      "snippet": "Lebih dari 3.000 orang—sebagian besar anak-anak—diduga keracunan setelah menyantap menu MBG (Makan Bergizi Gratis) pada bulan September. Lokasi kejadian beragam. Di antaranya termasuk di Kabupaten ..."
+    },
+    {
+      "id": "c06b0ccd96d5dcf3",
+      "label": "denial",
+      "title": "Kasus Keracunan Siswa Sekolah Rakyat di Bandung, Mensos: Bukan akibat MBG",
+      "snippet": "JAKARTA, KOMPAS.com - Kementerian Sosial (Kemensos) menegaskan dugaan gangguan pencernaan yang dialami sejumlah siswa Sekolah Rakyat di Bandung, Jawa Barat, bukan berasal dari program Makan Bergizi ..."
+    },
+    {
+      "id": "c91d2fc499951311",
+      "label": "other",
+      "title": "Sumedang Uji Coba MBG Prasmanan, Siswa Ambil Makanan Sendiri",
+      "snippet": "Pemkab Sumedang menguji coba MBG sistem prasmanan terinspirasi Jepang untuk mengevaluasi kualitas makanan, keamanan pangan, dan kenyamanan siswa."
+    },
+    {
+      "id": "d1fcc7732860d5c2",
+      "label": "other",
+      "title": "Temuan Keracunan MBG Diproses Hukum, Legislator Dorong Investigasi Tiap Kejadian"
+    },
+    {
+      "id": "e11e2e7270f3fb90",
+      "label": "incident",
+      "title": "Dugaan Keracunan MBG di Bandung Barat, 6 Pasien Masih Dirawat di RS",
+      "snippet": "Sejumlah warga Cipeundeuy, Kabupaten Bandung Barat, dirawat di Rumah Sakit IMC lantaran diduga keracunan makanan MBG."
+    },
+    {
+      "id": "f2b57c6dda7c3804",
+      "label": "tag",
+      "title": "Keracunan Massal",
+      "snippet": "Sekda Jabar mengungkap ada tiga dapur Makan Bergizi Gratis (MBG) di Kabupaten Bandung Barat, yang menjadi penyebab keracunan massal.",
+      "path": "/tag/keracunan-massal"
+    },
+    {
+      "id": "ffa24fdd15cbe4fd",
+      "label": "incident",
+      "title": "Diduga Keracunan MBG, 14 Siswa SD di Bandung Barat Dilarikan ke RS"
+    }
+  ],
+  "synthetic": [
+    {
+      "id": "synthetic-city-01",
+      "label": "incident",
+      "title": "Sejumlah murid di Kota Bandung mual usai menyantap MBG",
+      "snippet": "Orang tua menjemput anak lebih awal."
+    },
+    {
+      "id": "synthetic-city-02",
+      "label": "incident",
+      "title": "Dugaan keracunan MBG di Antapani, sampel makanan disita",
+      "snippet": "Petugas mendata siswa yang sakit."
+    },
+    {
+      "id": "synthetic-city-03",
+      "label": "incident",
+      "title": "Hasil lab ditunggu usai santri muntah di Cibiru",
+      "snippet": "Gejala muncul setelah santri mengonsumsi paket Makan Bergizi Gratis."
+    },
+    {
+      "id": "synthetic-city-04",
+      "label": "incident",
+      "title": "Puskesmas tangani pelajar keracunan makanan dari SPPG",
+      "snippet": "Murid sebuah sekolah di Kecamatan Cicendo, Kota Bandung, dibawa ke puskesmas."
+    },
+    {
+      "id": "synthetic-city-05",
+      "label": "incident",
+      "title": "Menu makan bergizi gratis diduga bikin siswa sakit perut di Arcamanik"
+    },
+    {
+      "id": "synthetic-city-06",
+      "label": "incident",
+      "title": "Kondisi korban keracunan MBG di Ujung Berung membaik",
+      "snippet": "Tiga anak diperbolehkan pulang."
+    },
+    {
+      "id": "synthetic-city-07",
+      "label": "incident",
+      "title": "Guru dan siswa di Bandung diare setelah makan MBG"
+    },
+    {
+      "id": "synthetic-city-08",
+      "label": "incident",
+      "title": "Polisi selidiki kasus keracunan di sekolah",
+      "snippet": "JAKARTA, CONTOH.INVALID — Siswa Kota Bandung diduga keracunan usai makan MBG."
+    },
+    {
+      "id": "synthetic-city-09",
+      "label": "incident",
+      "title": "Kota Bandung selidiki keluhan mual penerima MBG",
+      "snippet": "Para penerima manfaat di Kecamatan Regol mengeluh mual setelah makan siang."
+    },
+    {
+      "id": "synthetic-city-10",
+      "label": "incident",
+      "title": "Pelajar di Gedebage mengeluh mulas sehabis menyantap MBG"
+    },
+    {
+      "id": "synthetic-regency-01",
+      "label": "incident",
+      "title": "Dugaan keracunan di Cileunyi",
+      "snippet": "Empat siswa mual setelah menyantap Makanan Bergizi Gratis."
+    },
+    {
+      "id": "synthetic-regency-02",
+      "label": "incident",
+      "title": "Pelajar Kabupaten Bandung dilarikan ke IGD usai santap MBG"
+    },
+    {
+      "id": "synthetic-regency-03",
+      "label": "incident",
+      "title": "Diduga keracunan paket SPPG, siswa di Baleendah dibawa ke puskesmas"
+    },
+    {
+      "id": "synthetic-regency-04",
+      "label": "incident",
+      "title": "Sembilan anak sakit perut setelah makan siang gratis di Rancaekek"
+    },
+    {
+      "id": "synthetic-regency-05",
+      "label": "incident",
+      "title": "Kasus keracunan MBG di Kecamatan Pacet",
+      "snippet": "Dinas Kesehatan Kabupaten Bandung mendata belasan korban di lokasi itu."
+    },
+    {
+      "id": "synthetic-regency-06",
+      "label": "incident",
+      "title": "KLB usai pembagian MBG di Kabupaten Bandung",
+      "snippet": "Sejumlah peserta didik mengalami diare dan muntah."
+    },
+    {
+      "id": "synthetic-regency-07",
+      "label": "incident",
+      "title": "Seusai santap MBG, guru dan murid Ciwidey dirawat"
+    },
+    {
+      "id": "synthetic-regency-08",
+      "label": "incident",
+      "title": "Santri di Banjaran muntah-muntah setelah makan",
+      "snippet": "Paket MBG yang diterima santri di Banjaran, Kab. Bandung, sedang diperiksa."
+    },
+    {
+      "id": "synthetic-regency-09",
+      "label": "incident",
+      "title": "Insiden di Bojong Soang, orang tua minta dapur dievaluasi",
+      "snippet": "Sejumlah anak dilaporkan mengalami keracunan usai makan menu dari SPPG."
+    },
+    {
+      "id": "synthetic-regency-10",
+      "label": "incident",
+      "title": "Bertambah lagi, korban dugaan keracunan MBG di Pangalengan",
+      "snippet": "Tak semua siswa dirawat."
+    },
+    {
+      "id": "synthetic-west-01",
+      "label": "incident",
+      "title": "Anak-anak di KBB diduga keracunan MBG"
+    },
+    {
+      "id": "synthetic-west-02",
+      "label": "incident",
+      "title": "Pelajar Padalarang sakit setelah menyantap paket makan gratis",
+      "snippet": "Porsi makan siang dari Satuan Pelayanan Pemenuhan Gizi diperiksa."
+    },
+    {
+      "id": "synthetic-west-03",
+      "label": "incident",
+      "title": "Sampel dikirim ke lab setelah siswa di Gununghalu muntah usai makan MBG"
+    },
+    {
+      "id": "synthetic-west-04",
+      "label": "incident",
+      "title": "Puskesmas catat kasus diare di Batujajar",
+      "snippet": "Puluhan siswa mengalami diare setelah menyantap menu MBG."
+    },
+    {
+      "id": "synthetic-west-05",
+      "label": "incident",
+      "title": "Dinkes telusuri dugaan keracunan Makan Bergizi Gratis",
+      "snippet": "BANDUNG, CONTOH.INVALID - Belasan murid Kecamatan Cililin, Kabupaten Bandung Barat, dirawat."
+    },
+    {
+      "id": "synthetic-west-06",
+      "label": "incident",
+      "title": "Sebagian korban keracunan MBG di Cipongkor masih opname"
+    },
+    {
+      "id": "synthetic-west-07",
+      "label": "incident",
+      "title": "Kondisi murid yang pingsan setelah makan MBG di Parongpong membaik"
+    },
+    {
+      "id": "synthetic-west-08",
+      "label": "incident",
+      "title": "Siswa di Kecamatan Cisarua, Bandung Barat, mual usai makan MBG"
+    },
+    {
+      "id": "synthetic-west-09",
+      "label": "incident",
+      "title": "Sekolah hentikan sementara MBG di Ngamprah",
+      "snippet": "Langkah ini diambil setelah sejumlah murid keracunan menu MBG kemarin."
+    },
+    {
+      "id": "synthetic-cimahi-01",
+      "label": "incident",
+      "title": "Kota Cimahi catat tujuh siswa sakit usai konsumsi MBG"
+    },
+    {
+      "id": "synthetic-cimahi-02",
+      "label": "incident",
+      "title": "Dugaan keracunan akibat menu SPPG dilaporkan di Cimahi Selatan"
+    },
+    {
+      "id": "synthetic-cimahi-03",
+      "label": "incident",
+      "title": "Kasus keracunan MBG bertambah",
+      "snippet": "Sejumlah guru di Cimahi Utara juga mengalami mual dan muntah."
+    },
+    {
+      "id": "synthetic-cimahi-04",
+      "label": "incident",
+      "title": "Siswa Cimahi Tengah masuk rumah sakit setelah menyantap Makan Bergizi Gratis"
+    },
+    {
+      "id": "synthetic-cimahi-05",
+      "label": "incident",
+      "title": "Tiga penerima manfaat dilaporkan pusing setelah makan MBG di Kota Cimahi"
+    },
+    {
+      "id": "synthetic-cimahi-06",
+      "label": "incident",
+      "title": "Korban keracunan MBG di Cimahi pulang dari RS",
+      "snippet": "Sampel masih diteliti."
+    },
+    {
+      "id": "synthetic-cimahi-07",
+      "label": "incident",
+      "title": "Menu dari SPPG diduga bikin anak muntah",
+      "snippet": "BALAI.INVALID, CIMAHI -- Murid di Kota Cimahi muntah setelah menyantap lauk."
+    },
+    {
+      "id": "synthetic-sumedang-01",
+      "label": "incident",
+      "title": "Beberapa murid di Jatinangor keracunan MBG"
+    },
+    {
+      "id": "synthetic-sumedang-02",
+      "label": "incident",
+      "title": "Penerima Makan Bergizi Gratis dilarikan ke RS",
+      "snippet": "Tiga pelajar di Kecamatan Jatinangor, Sumedang, mengalami mual setelah makan."
+    },
+    {
+      "id": "synthetic-sumedang-03",
+      "label": "incident",
+      "title": "Balita di Cimanggung diare setelah menyantap MBG"
+    },
+    {
+      "id": "synthetic-sumedang-04",
+      "label": "incident",
+      "title": "Dinkes telusuri dugaan keracunan sepulang sekolah",
+      "snippet": "Sejumlah siswa Cimanggung, Kabupaten Sumedang, muntah usai konsumsi paket SPPG."
+    },
+    {
+      "id": "synthetic-sumedang-05",
+      "label": "incident",
+      "title": "Santri Kecamatan Sukasari, Sumedang, mual usai santap MBG"
+    },
+    {
+      "id": "synthetic-sumedang-06",
+      "label": "incident",
+      "title": "Korban keracunan MBG di Sukasari mulai pulih",
+      "snippet": "Petugas meninjau sekolah di Kecamatan Sukasari, Kabupaten Sumedang."
+    },
+    {
+      "id": "synthetic-sumedang-07",
+      "label": "incident",
+      "title": "Dugaan keracunan MBG di Kecamatan Tanjungsari, Kabupaten Sumedang",
+      "snippet": "Beberapa guru ikut dirawat."
+    },
+    {
+      "id": "synthetic-sumedang-08",
+      "label": "incident",
+      "title": "Setelah makan MBG, siswa di Tanjungsari mengeluhkan sakit kepala",
+      "snippet": "Kasus itu terjadi di Kabupaten Sumedang."
+    },
+    {
+      "id": "synthetic-sumedang-09",
+      "label": "incident",
+      "title": "Insiden di Pamulihan, Sumedang",
+      "snippet": "Murid diduga keracunan menu SPPG saat jam makan siang."
+    },
+    {
+      "id": "synthetic-sumedang-10",
+      "label": "incident",
+      "title": "Petugas periksa sampel MBG setelah anak-anak muntah",
+      "snippet": "Lokasi kejadian di Kecamatan Pamulihan, Kabupaten Sumedang."
+    },
+    {
+      "id": "synthetic-ambiguous-01",
+      "label": "ambiguous",
+      "title": "Puluhan pelajar diduga keracunan MBG",
+      "snippet": "Dinas kesehatan mendata pasien yang dirawat."
+    },
+    {
+      "id": "synthetic-ambiguous-02",
+      "label": "ambiguous",
+      "title": "Orang tua jemput siswa usai keracunan MBG",
+      "snippet": "BANDUNG, CONTOH.INVALID - Siswa muntah-muntah di kelas."
+    },
+    {
+      "id": "synthetic-ambiguous-03",
+      "label": "ambiguous",
+      "title": "Dugaan keracunan Makan Bergizi Gratis di Jawa Barat",
+      "snippet": "CIMAHI — Sejumlah siswa dirawat."
+    },
+    {
+      "id": "synthetic-ambiguous-04",
+      "label": "ambiguous",
+      "title": "Murid mual usai makan paket dari SPPG",
+      "snippet": "Beberapa dibawa ke puskesmas. Bandung, CONTOH.INVALID - Para murid masih diobservasi."
+    },
+    {
+      "id": "synthetic-ambiguous-05",
+      "label": "ambiguous",
+      "title": "Puluhan santri Sumedang sakit setelah makan MBG"
+    },
+    {
+      "id": "synthetic-ambiguous-06",
+      "label": "ambiguous",
+      "title": "Siswa di Kabupaten Sumedang keracunan MBG",
+      "snippet": "Petugas belum mengumumkan lokasi sekolah."
+    },
+    {
+      "id": "synthetic-ambiguous-07",
+      "label": "ambiguous",
+      "title": "Sejumlah pelajar Tanjungsari muntah usai santap MBG"
+    },
+    {
+      "id": "synthetic-ambiguous-08",
+      "label": "ambiguous",
+      "title": "Cisarua laporkan kasus dugaan keracunan MBG",
+      "snippet": "Korban dilarikan ke rumah sakit."
+    },
+    {
+      "id": "synthetic-ambiguous-09",
+      "label": "ambiguous",
+      "title": "Paket dari SPPG diduga bikin murid sakit di Sukasari"
+    },
+    {
+      "id": "synthetic-ambiguous-10",
+      "label": "ambiguous",
+      "title": "Lima siswa keracunan MBG di Pamulihan",
+      "snippet": "Tim membawa sampel ke laboratorium."
+    },
+    {
+      "id": "synthetic-ambiguous-11",
+      "label": "ambiguous",
+      "title": "Siswa Pacet dilarikan ke puskesmas usai makan MBG"
+    },
+    {
+      "id": "synthetic-ambiguous-12",
+      "label": "ambiguous",
+      "title": "Keracunan MBG di Paseh, tujuh pelajar dirawat"
+    },
+    {
+      "id": "synthetic-ambiguous-13",
+      "label": "ambiguous",
+      "title": "Siswa di Cipeundeuy mual setelah menyantap MBG"
+    },
+    {
+      "id": "synthetic-ambiguous-14",
+      "label": "ambiguous",
+      "title": "Anak-anak di Pameungpeuk keracunan makanan dari SPPG"
+    },
+    {
+      "id": "synthetic-ambiguous-15",
+      "label": "ambiguous",
+      "title": "Santri sakit setelah menyantap Makan Bergizi Gratis di Majalaya"
+    },
+    {
+      "id": "synthetic-ambiguous-16",
+      "label": "ambiguous",
+      "title": "Siswa di Desa Tanjungsari, Sumedang, diduga keracunan MBG"
+    },
+    {
+      "id": "synthetic-outside-01",
+      "label": "outside",
+      "title": "Siswa di Tomo, Sumedang, muntah setelah makan MBG"
+    },
+    {
+      "id": "synthetic-outside-02",
+      "label": "outside",
+      "title": "Dugaan keracunan MBG meluas di Jatigede",
+      "snippet": "Belasan murid dibawa ke puskesmas."
+    },
+    {
+      "id": "synthetic-outside-03",
+      "label": "outside",
+      "title": "Siswa di Kecamatan Sumedang Utara keracunan Makan Bergizi Gratis"
+    },
+    {
+      "id": "synthetic-outside-04",
+      "label": "outside",
+      "title": "Santri Cimalaka mengalami diare usai konsumsi MBG",
+      "snippet": "Lokasi kejadian di Kabupaten Sumedang."
+    },
+    {
+      "id": "synthetic-outside-05",
+      "label": "outside",
+      "title": "Warga Wado diduga keracunan menu SPPG"
+    },
+    {
+      "id": "synthetic-outside-06",
+      "label": "outside",
+      "title": "Siswa di Kecamatan Cisarua, Kabupaten Sumedang, dirawat setelah makan MBG"
+    },
+    {
+      "id": "synthetic-outside-07",
+      "label": "outside",
+      "title": "Dua penerima MBG keracunan di Paseh, Sumedang"
+    },
+    {
+      "id": "synthetic-outside-08",
+      "label": "outside",
+      "title": "Siswa keracunan MBG di Tanjungsari, Kabupaten Bogor"
+    },
+    {
+      "id": "synthetic-outside-09",
+      "label": "outside",
+      "title": "Pelajar di Kecamatan Pamulihan, Kabupaten Garut, diduga keracunan MBG"
+    },
+    {
+      "id": "synthetic-outside-10",
+      "label": "outside",
+      "title": "Laporan dugaan keracunan MBG di Sukasari, Subang"
+    },
+    {
+      "id": "synthetic-outside-11",
+      "label": "outside",
+      "title": "Siswa Cisarua, Bogor, sakit setelah menyantap MBG"
+    },
+    {
+      "id": "synthetic-outside-12",
+      "label": "outside",
+      "title": "Anak-anak di Garut keracunan MBG, sebagian dirujuk ke Bandung"
+    },
+    {
+      "id": "synthetic-outside-13",
+      "label": "outside",
+      "title": "Kasus keracunan MBG di Pati dibandingkan dengan Bandung Barat",
+      "snippet": "Seluruh pasien baru berasal dari Pati."
+    },
+    {
+      "id": "synthetic-outside-14",
+      "label": "outside",
+      "title": "Cimahi kirim bantuan untuk korban keracunan MBG di Cianjur"
+    },
+    {
+      "id": "synthetic-outside-15",
+      "label": "outside",
+      "title": "Puluhan pelajar muntah setelah menyantap MBG",
+      "snippet": "BANDUNG, CONTOH.INVALID - Kejadian berlangsung di Kota Cirebon."
+    },
+    {
+      "id": "synthetic-outside-16",
+      "label": "outside",
+      "title": "Kasus keracunan MBG di Kabupaten Badung",
+      "snippet": "Delapan anak Bali dirawat."
+    },
+    {
+      "id": "synthetic-outside-17",
+      "label": "outside",
+      "title": "Pelajar Lembang, Pinrang, sakit seusai menyantap menu SPPG"
+    },
+    {
+      "id": "synthetic-outside-18",
+      "label": "outside",
+      "title": "Korban keracunan MBG di Soreang, Kota Parepare, mulai pulih"
+    },
+    {
+      "id": "synthetic-denial-01",
+      "label": "denial",
+      "title": "Ralat, keracunan siswa di Cimahi bukan disebabkan oleh MBG"
+    },
+    {
+      "id": "synthetic-denial-02",
+      "label": "denial",
+      "title": "Klarifikasi Dinkes Kota Bandung soal siswa yang sakit",
+      "snippet": "Hasil pemeriksaan menyatakan kasus ini tak ada kaitannya dengan menu MBG."
+    },
+    {
+      "id": "synthetic-denial-03",
+      "label": "denial",
+      "title": "Dinkes KBB membantah keracunan siswa akibat MBG"
+    },
+    {
+      "id": "synthetic-denial-04",
+      "label": "denial",
+      "title": "Siswa di Jatinangor memang keracunan, tetapi bukan dari SPPG"
+    },
+    {
+      "id": "synthetic-denial-05",
+      "label": "denial",
+      "title": "Penyelidikan selesai, MBG bukan penyebab keracunan murid di Kabupaten Bandung"
+    },
+    {
+      "id": "synthetic-denial-06",
+      "label": "denial",
+      "title": "Tidak ada korban keracunan MBG di Kota Cimahi"
+    },
+    {
+      "id": "synthetic-denial-07",
+      "label": "denial",
+      "title": "Dinkes bantah kabar keracunan MBG di Padalarang"
+    },
+    {
+      "id": "synthetic-denial-08",
+      "label": "denial",
+      "title": "Belasan siswa di Cipongkor dirawat karena keracunan",
+      "snippet": "Pemeriksaan memastikan keracunan itu tidak disebabkan oleh makanan dari SPPG."
+    },
+    {
+      "id": "synthetic-denial-09",
+      "label": "denial",
+      "title": "Keracunan siswa di Cimanggung tidak terkait program Makan Bergizi Gratis"
+    },
+    {
+      "id": "synthetic-denial-10",
+      "label": "denial",
+      "title": "Koreksi berita dugaan keracunan MBG di Baleendah",
+      "snippet": "Dinas Kesehatan menyatakan tidak ada kaitan dengan MBG."
+    },
+    {
+      "id": "synthetic-denial-11",
+      "label": "denial",
+      "title": "Murid di Coblong keracunan setelah jajan, bukan usai menyantap MBG"
+    },
+    {
+      "id": "synthetic-prevention-01",
+      "label": "prevention",
+      "title": "Cegah keracunan MBG, Pemkot Bandung inspeksi dapur"
+    },
+    {
+      "id": "synthetic-prevention-02",
+      "label": "prevention",
+      "title": "Puskesmas di Cimahi gelar sosialisasi pencegahan keracunan MBG"
+    },
+    {
+      "id": "synthetic-prevention-03",
+      "label": "prevention",
+      "title": "Pelatihan penanganan dugaan keracunan MBG di Kabupaten Bandung"
+    },
+    {
+      "id": "synthetic-prevention-04",
+      "label": "prevention",
+      "title": "Cara mengantisipasi mual setelah makan MBG",
+      "snippet": "Seminar bagi guru se-KBB."
+    },
+    {
+      "id": "synthetic-prevention-05",
+      "label": "prevention",
+      "title": "Simulasi evakuasi korban keracunan MBG di Padalarang"
+    },
+    {
+      "id": "synthetic-prevention-06",
+      "label": "prevention",
+      "title": "Peneliti Bandung kaji risiko keracunan menu SPPG"
+    },
+    {
+      "id": "synthetic-prevention-07",
+      "label": "prevention",
+      "title": "Tips mencegah diare pada penerima MBG di Jatinangor"
+    },
+    {
+      "id": "synthetic-prevention-08",
+      "label": "prevention",
+      "title": "Puluhan siswa ikuti edukasi pencegahan keracunan MBG di Cimanggung"
+    },
+    {
+      "id": "synthetic-prevention-09",
+      "label": "prevention",
+      "title": "Waspada risiko keracunan MBG saat cuaca panas di Bandung"
+    },
+    {
+      "id": "synthetic-prevention-10",
+      "label": "prevention",
+      "title": "Panduan bila siswa mengalami keracunan MBG di Cimahi"
+    },
+    {
+      "id": "synthetic-other-01",
+      "label": "other",
+      "title": "Ratusan siswa Kabupaten Bandung menerima paket MBG"
+    },
+    {
+      "id": "synthetic-other-02",
+      "label": "other",
+      "title": "Kota Cimahi buka lowongan relawan dapur SPPG"
+    },
+    {
+      "id": "synthetic-other-03",
+      "label": "other",
+      "title": "Harga bahan baku MBG di Bandung Barat meningkat"
+    },
+    {
+      "id": "synthetic-other-04",
+      "label": "other",
+      "title": "Pembagian makan siang di rumah sakit Kota Bandung",
+      "snippet": "Program MBG diperkenalkan kepada tenaga medis."
+    },
+    {
+      "id": "synthetic-other-05",
+      "label": "other",
+      "title": "Santri Cimahi keracunan usai pesta pernikahan"
+    },
+    {
+      "id": "synthetic-other-06",
+      "label": "other",
+      "title": "Warga Cileunyi muntah setelah makan jajanan pasar"
+    },
+    {
+      "id": "synthetic-other-07",
+      "label": "other",
+      "title": "Hasil laboratorium keluar, siswa di KBB mengalami diare"
+    },
+    {
+      "id": "synthetic-other-08",
+      "label": "other",
+      "title": "Siswa sakit perut usai makan siang di Jatinangor",
+      "snippet": "Belum ada keterangan tentang asal makanan."
+    },
+    {
+      "id": "synthetic-other-09",
+      "label": "other",
+      "title": "Tim sepak bola Bandung latihan di dekat dapur MBG"
+    },
+    {
+      "id": "synthetic-other-10",
+      "label": "other",
+      "title": "Dapur SPPG Kabupaten Bandung masuk nominasi penghargaan"
+    },
+    {
+      "id": "synthetic-other-11",
+      "label": "other",
+      "title": "Perbaikan dapur MBG di Cimahi",
+      "snippet": "Seorang pekerja dirawat akibat jatuh dari tangga."
+    },
+    {
+      "id": "synthetic-other-12",
+      "label": "other",
+      "title": "Keracunan asap di Kota Bandung",
+      "snippet": "Petugas mengevakuasi pegawai dapur MBG setelah kebakaran."
+    },
+    {
+      "id": "synthetic-tag-01",
+      "label": "tag",
+      "title": "Keracunan MBG di Padalarang, korban dirawat",
+      "path": "/tag/keracunan-mbg"
+    },
+    {
+      "id": "synthetic-tag-02",
+      "label": "tag",
+      "title": "Puluhan siswa Cimahi mual usai makan MBG",
+      "path": "/kanal/TOPIK/mbg"
+    },
+    {
+      "id": "synthetic-tag-03",
+      "label": "tag",
+      "title": "Siswa Kota Bandung diduga keracunan menu SPPG",
+      "path": "/search?q=mbg"
+    },
+    {
+      "id": "synthetic-tag-04",
+      "label": "tag",
+      "title": "Murid Kabupaten Bandung sakit usai makan MBG",
+      "path": "/label/kesehatan"
+    },
+    {
+      "id": "synthetic-tag-05",
+      "label": "tag",
+      "title": "Pelajar Jatinangor muntah setelah menyantap MBG",
+      "path": "/"
+    },
+    {
+      "id": "synthetic-tag-06",
+      "label": "tag",
+      "title": "Diduga keracunan MBG di Cimanggung, siswa dirawat",
+      "path": "/berita/indeks/"
+    }
+  ]
+}

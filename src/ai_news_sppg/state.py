@@ -8,6 +8,7 @@ unlike a binary SQLite file. The SQLite database is rebuilt from this file at th
 import json
 import os
 import tempfile
+from datetime import date
 
 from .storage import ARTICLE_COLUMNS
 
@@ -68,6 +69,15 @@ def import_state(store, path):
                 article = record["article"]
                 if record.get("v") != STATE_VERSION or not isinstance(article, dict) or not article.get("id"):
                     raise ValueError("unsupported state record")
+                # These columns were added to v1. An older snapshot omits them entirely.
+                when = article.get("incident_date")
+                if when is not None and (not isinstance(when, str) or date.fromisoformat(when).isoformat() != when):
+                    raise ValueError("invalid incident_date")
+                if article.get("withdrawn") not in (None, "1"):
+                    raise ValueError("invalid withdrawn flag")
+                for key in ("ai_fingerprint", "ai_verdict"):
+                    if article.get(key) is not None and not isinstance(article[key], str):
+                        raise ValueError(f"invalid {key}")
             except (ValueError, KeyError, TypeError) as exc:
                 raise ValueError(f"{path}:{number}: {exc}") from exc
             cols = [k for k in ARTICLE_COLUMNS if k in article]

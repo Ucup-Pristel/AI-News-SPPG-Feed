@@ -1,39 +1,21 @@
 {
   "sources": [
     {
-      "id": "bing-news",
-      "publisher": "Bing News",
-      "url": "https://www.bing.com/news/search?q={query}&format=rss",
-      "access_type": "search_rss",
-      "enabled": true,
-      "poll_interval": 10800,
-      "geographic_scope": "Indonesia (disaring ke Bandung Raya oleh classifier)",
-      "queries": [
-        "keracunan MBG Bandung",
-        "keracunan MBG Bandung Barat",
-        "keracunan MBG Kabupaten Bandung",
-        "keracunan MBG Cimahi",
-        "keracunan MBG Sumedang",
-        "keracunan makan bergizi gratis Bandung",
-        "siswa keracunan SPPG Bandung"
-      ]
-    },
-    {
       "id": "antara-jabar",
-      "publisher": "ANTARA Jawa Barat",
+      "publisher": "ANTARA",
       "url": "https://jabar.antaranews.com/rss/terkini.xml",
       "access_type": "rss",
       "enabled": true,
-      "poll_interval": 10800,
+      "poll_interval": 3600,
       "geographic_scope": "Jawa Barat"
     },
     {
       "id": "detik-jabar",
-      "publisher": "detikJabar",
+      "publisher": "detik.com",
       "url": "https://www.detik.com/jabar/rss",
       "access_type": "rss",
       "enabled": true,
-      "poll_interval": 10800,
+      "poll_interval": 3600,
       "geographic_scope": "Jawa Barat"
     },
     {
@@ -42,18 +24,40 @@
       "url": "https://jabar.tribunnews.com/rss",
       "access_type": "rss",
       "enabled": true,
-      "poll_interval": 10800,
+      "poll_interval": 3600,
       "geographic_scope": "Jawa Barat"
     },
     {
-      "id": "antara-search",
-      "publisher": "ANTARA News",
-      "url": "https://www.antaranews.com/search",
-      "access_type": "search",
-      "enabled": false,
-      "poll_interval": 10800,
-      "geographic_scope": "Indonesia",
-      "queries": ["keracunan MBG Cimahi", "keracunan makanan SPPG Bandung"]
+      "id": "bing-news",
+      "publisher": "Bing News",
+      "url": "https://www.bing.com/news/search?q={query}&format=rss&mkt=id-ID",
+      "access_type": "search_rss",
+      "enabled": true,
+      "poll_interval": 3600,
+      "geographic_scope": "Bandung Raya",
+      "queries": [
+        "keracunan MBG Bandung",
+        "keracunan SPPG Cimahi",
+        "keracunan \"makan bergizi gratis\" \"Bandung Barat\"",
+        "MBG (mual OR muntah OR diare) (Bandung OR Cimahi)",
+        "SPPG (keracunan OR sakit) (Padalarang OR Cipongkor OR Soreang)",
+        "MBG keracunan (Jatinangor OR Cimanggung OR Sumedang)"
+      ]
+    },
+    {
+      "id": "google-news",
+      "publisher": "Google News",
+      "url": "https://news.google.com/rss/search?q={query}&hl=id&gl=ID&ceid=ID:id",
+      "access_type": "search_rss",
+      "enabled": true,
+      "poll_interval": 3600,
+      "geographic_scope": "Bandung Raya",
+      "queries": [
+        "(MBG OR SPPG OR \"makan bergizi gratis\") keracunan (Bandung OR Cimahi OR KBB)",
+        "(MBG OR SPPG) (muntah OR diare OR mual OR \"sakit perut\") (Bandung OR Cimahi)",
+        "(MBG OR SPPG) (keracunan OR dirawat) (Jatinangor OR Cimanggung OR Sukasari OR Tanjungsari OR Pamulihan)",
+        "(MBG OR SPPG) (keracunan OR sakit) (Padalarang OR Cipongkor OR Lembang OR Soreang OR Rancaekek)"
+      ]
     }
   ]
 }

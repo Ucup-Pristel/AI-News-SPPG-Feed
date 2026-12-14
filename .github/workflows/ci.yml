@@ -22,4 +22,6 @@ jobs:
       - name: Test
         run: .venv/bin/python -m pytest -q
       - name: Production config
-        run: .venv/bin/python -m ai_news_sppg doctor --sources config/sources.json --blocklist config/blocklist.json
+        run: .venv/bin/python -m ai_news_sppg doctor --sources config/sources.json --blocklist config/blocklist.json --publishers config/publishers.json
+      - name: Evaluate the labeled RSS corpus
+        run: .venv/bin/python scripts/benchmark.py

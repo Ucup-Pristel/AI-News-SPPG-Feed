@@ -12,6 +12,8 @@ from .exporter import export
 from .models import SourceConfig
 from .monitor import Blocklist, run as run_monitor
 from .publish import publish
+from .publishers import PublisherList
+from .gemini import Gemini
 from .relevance import classify
 from .sources import load_sources
 from .stage import stage
@@ -109,27 +111,38 @@ def _monitor(args, store, sources, fetch=None):
     blocklist = _blocklist(args)
     kwargs = {"fetch": fetch} if fetch else {}
     audit = [] if args.audit_output else None
-    stats = run_monitor(store, sources, days=args.days, blocklist=blocklist, audit=audit, **kwargs)
+    publishers = _publishers(args)
+    ai = Gemini() if args.cmd == "monitor" else None
+    stats = run_monitor(store, sources, days=args.days, blocklist=blocklist, audit=audit,
+                        publishers=publishers, ai=ai, **kwargs)
     if args.audit_output:
         _write_json(args.audit_output, {"schema_version": "1.0", "checked_at": stats["checked_at"], "items": audit})
     published = len({(r.get("incident_key") or r["id"]) for r in store.rows(approved_only=True)
                      if r.get("decision") == "relevant" and not blocklist.blocks(r)})
     status = {"schema_version": "1.0", "checked_at": stats.pop("checked_at"), "sources": stats.pop("sources"),
               "counts": dict(stats, publishable_incidents=published)}
+    if ai is not None:
+        status["gemini"] = ai.stats
     if args.status_output:
         _write_json(args.status_output, status)
     print(json.dumps(status, ensure_ascii=False))
     return 0
 
 
+def _publishers(args):
+    return PublisherList.load(args.publishers) if args.publishers else None
+
+
 def _doctor(args):
     checks = {"python": sys.version.split()[0], "python_ok": sys.version_info >= (3, 12), "version": __version__}
     ok = checks["python_ok"]
     try:
+        if args.publishers:
+            checks["publishers"] = len(_publishers(args).publishers)
         sources = load_sources(args.sources_file)
         enabled = [s for s in sources if s.enabled]
         checks["sources"] = {"total": len(sources), "enabled": [s.id for s in enabled]}
-        bad = [s.id for s in enabled if s.access_type not in ("rss", "atom", "search_rss", "search", "tag")
+        bad = [s.id for s in enabled if s.access_type not in ("rss", "atom", "search_rss")
                or (s.access_type == "search_rss" and ("{query}" not in s.url or not s.queries))]
         if bad:
             checks["sources"]["invalid"] = bad; ok = False
@@ -179,7 +192,8 @@ def main(argv=None):
         p.add_argument("--dry-run", action="store_true")
         p.add_argument("--as-of")
         p.add_argument("--since")
-        p.add_argument("--days", type=int, default=365)
+        p.add_argument("--days", type=int)
+        p.add_argument("--publishers", default="config/publishers.json" if name == "monitor" else None)
         p.add_argument("--top5", action="store_true")
         p.add_argument("--blocklist")
         p.add_argument("--status-output")
@@ -200,7 +214,7 @@ def main(argv=None):
         return _doctor(args)
     if args.cmd == "stage":
         try:
-            stage(args.input, args.output)
+            stage(args.input, args.output, publishers=_publishers(args))
             print(json.dumps({"staged": args.output}))
             return 0
         except (ValueError, OSError) as exc:
@@ -233,7 +247,7 @@ def main(argv=None):
             return _monitor(args, store, [source], fetch=_offline_fetch(args.offline_fixture))
         if args.cmd in ("export", "top5"):
             try:
-                export(store, args.output or "approved.json", internal=args.internal, top5=args.cmd == "top5", now=_date(args.as_of), days=args.days)
+                export(store, args.output or "approved.json", internal=args.internal, top5=args.cmd == "top5", now=_date(args.as_of), days=args.days, publishers=_publishers(args))
             except ValueError as exc:
                 print(exc, file=sys.stderr); return 1
             return 0
@@ -241,7 +255,7 @@ def main(argv=None):
             blocklist = _blocklist(args)
             try:
                 rid = publish(store, args.output or "site", _date(args.as_of), args.days, args.dry_run,
-                              allowed=lambda row: not blocklist.blocks(row))
+                              allowed=lambda row: not blocklist.blocks(row), publishers=_publishers(args))
                 print(json.dumps({"release": rid, "dry_run": args.dry_run})); return 0
             except (ValueError, OSError) as exc:
                 print(exc, file=sys.stderr); return 1

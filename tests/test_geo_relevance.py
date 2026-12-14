@@ -2,7 +2,7 @@ import pytest
 
 from ai_news_sppg.geo import AMBIGUOUS_DISTRICTS, DESA_NAMESAKES, DISTRICTS, OUT_REGIONS, locate, scan, split_dateline
 from ai_news_sppg.models import Article
-from ai_news_sppg.relevance import classify, incident_status
+from ai_news_sppg.relevance import classify, incident_status, is_correction, strict_fallback
 
 
 def test_gazetteer_matches_kepmendagri_counts():
@@ -128,12 +128,9 @@ def test_desa_namesakes_follow_the_gazetteer():
     # A desa namesake never becomes the district; it only narrows the region.
     ("Siswa SD di Andir keracunan MBG", "", "Bandung"),
     ("Siswa di Batununggal keracunan MBG", "", "Kota Bandung"),
-    ("Siswa di Sukajadi keracunan MBG, Pemkab Sumedang kirim bantuan", "", "Kab. Sumedang"),
-    ("Siswa di Cilengkrang keracunan MBG", "", None),
     ("Keracunan MBG di Desa Cipeundeuy", "Desa Cipeundeuy, Kecamatan Padalarang, Kabupaten Bandung Barat",
      "Padalarang, Kab. Bandung Barat"),
     # A kecamatan name shared with one outside Bandung Raya needs its own kab/kota.
-    ("Siswa di Cisarua keracunan MBG, Dinkes Kota Cimahi turun tangan", "", "Kota Cimahi"),
     ("Siswa di Pacet keracunan MBG", "Pacet, Kabupaten Bandung", "Pacet, Kab. Bandung"),
 ])
 def test_label_skips_desa_namesakes_and_unconfirmed_twins(title, summary, label):
@@ -146,3 +143,54 @@ def test_namesake_rules_change_labels_not_decisions():
     assert decide("Puluhan Siswa di Cipeundeuy Keracunan MBG").decision == "uncertain"
     assert decide("Puluhan Siswa di Cisarua Keracunan MBG").decision == "uncertain"
     assert decide("Puluhan Siswa di Andir Keracunan MBG").decision == "relevant"
+
+
+@pytest.mark.parametrize("place", ["Jatinangor", "Cimanggung", "Sukasari", "Tanjungsari", "Pamulihan"])
+def test_only_the_five_sumedang_districts_are_in_scope(place):
+    result = decide(f"Siswa di Kecamatan {place}, Sumedang, mual setelah makan MBG")
+    assert (result.decision, result.location_label) == ("relevant", f"{place}, Kab. Sumedang")
+
+
+@pytest.mark.parametrize("headline", [
+    "Siswa di Sukajadi keracunan MBG, Pemkab Sumedang kirim bantuan",
+    "Siswa di Cilengkrang keracunan MBG",
+    "Siswa di Cisarua keracunan MBG, Dinkes Kota Cimahi turun tangan",
+    "Siswa di Sumedang keracunan MBG",
+    "Siswa di Desa Tanjungsari, Sumedang keracunan MBG",
+    "Siswa di Cisarua, Kabupaten Sumedang keracunan MBG",
+    "Siswa di Paseh, Kabupaten Sumedang keracunan MBG",
+    "Siswa di Wado dan Jatinangor keracunan MBG",
+    "Siswa di Jatinangor dan Padalarang keracunan MBG",
+    "Siswa di Cimahi tidak sakit setelah santap MBG",
+    "Benarkah siswa Cimahi keracunan MBG?",
+    "Siswa di Padalarang bukan keracunan MBG",
+    "Dinkes: MBG bukanlah penyebab keracunan siswa Cimahi",
+    "Siswa di Pamulihan keracunan MBG",
+    "Siswa di Tanjungsari, Bogor keracunan MBG",
+    "Siswa di Sukasari dan Cimahi keracunan MBG",
+    "Pelatihan bagi 30 siswa di Cimahi untuk mencegah keracunan MBG",
+    "Dinkes Bandung bantah kabar keracunan MBG",
+    "Tidak ada korban keracunan MBG di Cimahi",
+    "Siswa di Cimahi keracunan usai jajan, bukan usai menyantap MBG",
+])
+def test_namesakes_mixed_reports_and_non_incidents_are_withheld(headline):
+    assert decide(headline).decision != "relevant"
+
+
+@pytest.mark.parametrize("headline, expected", [
+    ("Dinkes Cimahi: siswa keracunan bukan akibat MBG", True),
+    ("Hasil lab di Kota Bandung: MBG bukan penyebab keracunan siswa", True),
+    ("Siswa di Kota Bandung sakit, Mensos: tidak disebabkan oleh makanan dari SPPG", True),
+    ("Warga Cimahi: keracunan siswa bukan akibat MBG", False),
+    ("Dinkes Cimahi: apakah MBG bukan penyebab keracunan?", False),
+    ("Dinkes Cimahi: siswa diduga keracunan MBG", False),
+    ("Dinkes Garut: siswa keracunan bukan akibat MBG", False),
+])
+def test_only_explicit_local_attributed_corrections(headline, expected):
+    assert is_correction(Article(headline, "https://example.invalid/berita/100")) is expected
+
+
+def test_fallback_requires_a_single_clear_sentence():
+    assert strict_fallback(Article("Pelajar di Cimahi muntah setelah makan MBG", "https://example.invalid/x"))
+    assert not strict_fallback(Article("Keracunan MBG di Kota Bandung", "https://example.invalid/x"))
+    assert not strict_fallback(Article("Siswa keracunan MBG", "https://example.invalid/x", "Dinkes Cimahi menyelidiki."))
