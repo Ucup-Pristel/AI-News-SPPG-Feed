@@ -20,6 +20,9 @@ KOTA_BANDUNG = "Kota Bandung"
 CIMAHI = "Kota Cimahi"
 SUMEDANG = "Kabupaten Sumedang"
 BANDUNG_GENERIC = "Bandung"
+# Keep the complete gazetteer so a second, out-of-scope kecamatan is
+# detected even when the story also mentions a place within the boundary.
+SUMEDANG_SCOPE = frozenset({"Jatinangor", "Cimanggung", "Sukasari", "Tanjungsari", "Pamulihan"})
 
 REGION_ALIASES = {
     KBB: ("kabupaten bandung barat", "kab. bandung barat", "kab bandung barat", "pemkab bandung barat",
@@ -54,6 +57,7 @@ DISTRICTS = {
 # Kecamatan that share a name with a kecamatan outside Bandung Raya (same Kepmendagri data).
 # They count only when another, unambiguous Bandung Raya place is named too.
 AMBIGUOUS_DISTRICTS = {
+    "Paseh": "Kabupaten Sumedang", "Cilengkrang": "Desa Cilengkrang, Kabupaten Sumedang",
     "Banjaran": "Kabupaten Majalengka", "Pameungpeuk": "Kabupaten Garut",
     "Pacet": "Kabupaten Cianjur, Kabupaten Mojokerto", "Majalaya": "Kabupaten Karawang",
     "Tanjungsari": "Kabupaten Bogor, Gunungkidul, Lampung Selatan", "Sukasari": "Kabupaten Subang, Purwakarta",
@@ -212,6 +216,8 @@ def _aliases():
             by_name.setdefault(name, []).append(region)
     for name, regions in by_name.items():
         kind = "ambiguous" if name in AMBIGUOUS_DISTRICTS else "district"
+        if regions == [SUMEDANG] and name not in SUMEDANG_SCOPE:
+            kind = "out"
         region = regions[0] if len(regions) == 1 else None
         place = Place(name, kind, region, tuple(regions))
         variants = {name.lower(), name.lower().replace(" ", "")} | set(DISTRICT_VARIANTS.get(name, ()))
@@ -397,11 +403,31 @@ def locate(title: str, body: str, dateline: str = "") -> Location:
         return Location("mixed", names=names, outside=out_names)
     if outside:
         return Location("out", names=names, outside=out_names)
+    named = {p.region for p in inside if p.kind == "region" and p.region != BANDUNG_GENERIC}
+    specific = {p.region for p in inside if p.kind == "district" and p.name not in DESA_NAMESAKES}
+    if len(named | specific) > 1:
+        return Location("mixed", names=names)
+    if SUMEDANG in named:
+        # A regency name alone cannot establish that the event was in the
+        # five participating kecamatan. A village namesake cannot either.
+        scoped = [p for p in inside + ambiguous if p.name in SUMEDANG_SCOPE]
+        if any(p.name not in SUMEDANG_SCOPE and p.region != SUMEDANG for p in inside + ambiguous):
+            return Location("mixed", names=names, outside=(SUMEDANG,))
+        if not scoped or re.search(r"\b(?:desa|kelurahan|kel\.?|kampung) (?:sukasari|tanjung ?sari|pamulihan)\b",
+                                   normalize(f"{title} {body}")):
+            return Location("ambiguous", names=names)
+        return Location("in", SUMEDANG, scoped[0].name, names)
+    for p in ambiguous:
+        # A local agency or hospital in a different city does not resolve
+        # an ambiguous incident location such as "Cisarua".
+        parents = set(p.regions) | set(DESA_NAMESAKES.get(p.name, ()))
+        if not named.intersection(parents):
+            return Location("ambiguous", names=names)
     if inside:
         region, district = _pick(inside + ambiguous)
+        if (named and region not in named) or (region == SUMEDANG and district not in SUMEDANG_SCOPE):
+            return Location("mixed", names=names)
         return Location("in", region, district, names)
-    if ambiguous:
-        return Location("ambiguous", names=names)
     if dateline:
         d = scan(dateline)
         if d.outside and not d.inside:

@@ -1,13 +1,6 @@
-"""Scheduled monitoring: fetch every enabled source, screen, store, and apply the publication policy.
-
-Policy (decided for this project): publication is fully automatic. An article is published only when the
-deterministic classifier marks it ``relevant``; ``uncertain`` articles are stored for audit but never
-published, and ``irrelevant`` ones are not stored. Entries in the blocklist are never published.
-Manually curated records keep their manual review status.
-"""
+"""Collect RSS, screen reports and reconcile previously published incidents."""
 
 import json
-import re
 import time
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
@@ -15,13 +8,15 @@ from urllib.parse import quote_plus
 from urllib.request import urlopen
 
 from .collector import canonical_url, collect
-from .discovery import discover
+from .incidents import assign_incident_keys, withdraw_denied
+from .gemini import fingerprint
+from .privacy import safe_article
 from .models import Article
-from .relevance import OFF_TOPIC, classify, location_label
+from .relevance import OFF_TOPIC, classify, is_correction, location_label, strict_fallback
+from .storage import PUBLISHABLE
 
 SUMMARY_LIMIT = 400  # enough for a lede; the public repo never stores article bodies
 WIB = timezone(timedelta(hours=7))
-INCIDENT_WINDOW = timedelta(days=4)
 MANUAL = "manual_curation"
 
 
@@ -74,7 +69,7 @@ def gather(source, fetch=urlopen, sleep=time.sleep, delay=1.5, retries=2):
         nonlocal requests, failed
         requests += 1
         articles, errs = collect(url, source=source.id, publisher=source.publisher, fetch=fetch, retries=retries,
-                                 backoff=1.0, sleep=sleep)
+                                 backoff=1.0, sleep=sleep, keep_revisions=True)
         if len(errs) > retries:
             failed += 1
             errors.append((url, errs[-1]))
@@ -87,17 +82,6 @@ def gather(source, fetch=urlopen, sleep=time.sleep, delay=1.5, retries=2):
             if index:
                 sleep(delay)
             feed(_feed_url(source, query), {"discovery_method": "search_rss", "discovery_query": query})
-    elif source.access_type in ("search", "tag"):
-        for index, query in enumerate(source.queries or ("",)):
-            if index:
-                sleep(delay)
-            requests += 1
-            errs = []
-            found = discover(source, query, pages=2, fetcher=fetch, sleep=sleep, on_error=lambda u, m: errs.append((u, m)))
-            if errs and not found:
-                failed += 1
-            errors.extend(errs)
-            records.extend((r["article"], r["provenance"]) for r in found)
     else:
         requests, failed = 1, 1
         errors.append((source.url, f"unsupported access_type {source.access_type!r}"))
@@ -112,30 +96,92 @@ def audit_item(source, article, published, result):
             "reasons": list(result.reasons), "location": location}
 
 
-def run(store, sources, *, fetch=urlopen, sleep=time.sleep, now=None, days=365, blocklist=None, delay=1.5, audit=None):
-    """One monitor pass over ``sources``; returns the counts for status.json.
+def _screened(article, publishers):
+    """The scheduled path only stores content that may be shared publicly."""
+    if publishers is None:
+        return article
+    publisher = publishers(article.url)
+    if not publisher:
+        return None
+    return safe_article(replace(article, publisher=publisher, image_url=None, image_provenance=None))
 
-    When ``audit`` is a list, every screened item that names MBG/SPPG or a health problem is appended to it
-    (see audit_item), whatever the decision; items that name neither are left out.
-    """
+
+def _forget(store, aid):
+    with store.db:
+        store.db.execute("DELETE FROM classifications WHERE article_id=?", (aid,))
+        store.db.execute("DELETE FROM articles WHERE id=?", (aid,))
+
+
+def _promoted(raw, screened):
+    """Omitting a caveat must not turn a disputed report into a publishable one."""
+    return (raw.summary != screened.summary and classify(screened).decision == "relevant"
+            and classify(raw).decision != "relevant")
+
+
+def _withdraw_known(store, urls):
+    """Use only pre-existing exact links and their assigned groups, never private text."""
+    if not urls:
+        return 0
+    rows = store.rows()
+    groups = {r["incident_key"] for r in rows if r["canonical_url"] in urls and r["incident_key"]}
+    count = 0
+    for row in rows:
+        if not row["withdrawn"] and (row["canonical_url"] in urls or row["incident_key"] in groups):
+            count += row["review_status"] in PUBLISHABLE
+            store.set_fields(row["id"], withdrawn="1", review_status="retracted")
+    return count
+
+
+def _sanitize_archive(store, publishers):
+    """Apply today's policy to rows imported from older public snapshots."""
+    removed = 0
+    for row in store.rows():
+        raw = Article(row["title"], row["url"], row["summary"] or "")
+        article = _screened(raw, publishers)
+        if (not article or article.url != row["url"] or row["canonical_url"] != canonical_url(row["url"])
+                or _promoted(raw, article)):
+            removed += int(row["review_status"] in ("approved", "auto_approved"))
+            _forget(store, row["id"])
+            continue
+        store.update_content(row["id"], article.title, article.summary)
+        # Legacy exports included photos, referral links and copies of raw excerpts.
+        with store.db:
+            store.db.execute(
+                """UPDATE articles SET publisher=?, source_url=url, image_url=NULL, image_provenance=NULL,
+                   evidence_references='[]', supporting_sources='[]', listing_url=NULL WHERE id=?""",
+                (article.publisher, row["id"]),
+            )
+    return removed
+
+
+def run(store, sources, *, fetch=urlopen, sleep=time.sleep, now=None, days=None, blocklist=None,
+        delay=1.5, audit=None, publishers=None, ai=None):
+    """Count sightings per source. Classification for publication runs once per distinct URL."""
     now = now or datetime.now(timezone.utc)
-    cutoff = now - timedelta(days=days)
-    blocklist = blocklist or Blocklist()
-    stats = {"checked_at": now.isoformat(), "sources": [], "found": 0, "skipped_old": 0, "skipped_undated": 0,
-             "relevant": 0, "uncertain": 0, "irrelevant": 0, "new": 0}
-    first = True
+    cutoff = now - timedelta(days=days) if days is not None else None
+    stats = {"checked_at": now.isoformat(), "sources": [], "found": 0, "skipped_old": 0,
+             "skipped_undated": 0, "skipped_future": 0, "skipped_policy": 0,
+             "relevant": 0, "uncertain": 0, "irrelevant": 0, "new": 0, "updated": 0}
+    removed = _sanitize_archive(store, publishers) if publishers else 0
+    # At startup and once per WIB day, look beyond the regular recent headlines.
+    # Only RSS results with direct, approved publisher URLs are eligible.
+    backfill = publishers and (not store.rows() or now.astimezone(WIB).hour == 1)
+    candidates = {}
+    private_corrections = set()
     for source in sources:
         if not source.enabled:
             continue
-        if not first:
+        if stats["sources"]:
             sleep(delay)
-        first = False
+        if backfill and source.id == "bing-news":
+            extra = tuple(f'keracunan MBG Bandung {year}' for year in range(2025, now.year + 1))
+            source = replace(source, queries=tuple(source.queries) + extra)
         records, errors, requests, failed = gather(source, fetch, sleep, delay)
         for url, message in errors:
             store.collection_error(url, message)
-        stats["sources"].append({"id": source.id, "publisher": source.publisher, "ok": failed < requests,
+        stats["sources"].append({"id": source.id, "publisher": source.publisher, "ok": failed == 0,
                                  "requests": requests, "failed_requests": failed, "items": len(records),
-                                 "errors": [m[:160] for _, m in errors][:5]})
+                                 "errors": [m[:160] for _, m in errors][:5] if not publishers else []})
         for article, provenance in records:
             stats["found"] += 1
             published = article.published
@@ -143,133 +189,128 @@ def run(store, sources, *, fetch=urlopen, sleep=time.sleep, now=None, days=365, 
                 stats["skipped_undated"] += 1
                 continue
             published = published if published.tzinfo else published.replace(tzinfo=timezone.utc)
-            if published < cutoff:
+            if published > now:
+                stats["skipped_future"] += 1
+                continue
+            if cutoff and published < cutoff:
                 stats["skipped_old"] += 1
                 continue
-            article = replace(article, summary=(article.summary or "")[:SUMMARY_LIMIT])
+            raw = article
+            article = _screened(replace(raw, summary=(raw.summary or "")[:SUMMARY_LIMIT]), publishers)
+            if publishers and (not article or raw.summary != article.summary):
+                # A private correction can veto its own known URL without ever being
+                # stored, audited, sent to the model or matched by geographic similarity.
+                if publishers(raw.url):
+                    correction = is_correction(raw)
+                    if correction and (not article or not is_correction(article)):
+                        private_corrections.add(canonical_url(raw.url))
+                        article = None
+                    elif article and (_promoted(raw, article) or (not correction and is_correction(article))):
+                        article = None
+            if not article:
+                stats["skipped_policy"] += 1
+                continue
             result = classify(article)
             stats[result.decision] += 1
             if audit is not None and OFF_TOPIC not in result.reasons:
                 audit.append(audit_item(source, article, published, result))
-            if result.decision == "irrelevant":
+            url = canonical_url(article.url)
+            # A correction wins over an older search result for the same URL.
+            priority = (is_correction(article), published, source.access_type != "search_rss", len(article.summary))
+            if url not in candidates or priority > candidates[url][0]:
+                candidates[url] = (priority, article, source, provenance, result)
+
+    removed += _withdraw_known(store, private_corrections)
+    for url, ((_, published, *_), article, source, provenance, result) in candidates.items():
+        if url in private_corrections:
+            continue
+        known = store.db.execute("SELECT * FROM articles WHERE canonical_url=?", (url,)).fetchone()
+        if known:
+            if known["discovery_method"] == MANUAL or known["withdrawn"]:
                 continue
-            values = {"title": article.title, "url": article.url, "source_url": article.url,
+            if publishers:
+                prior = Article(known["title"], url, known["summary"] or "")
+                if is_correction(prior) and not is_correction(article):
+                    continue
+                if not is_correction(article) and published < (_published(known["published"]) or published):
+                    continue
+                stats["updated"] += store.update_content(known["id"], article.title, article.summary)
+            continue
+        if result.decision == "irrelevant" and not is_correction(article):
+            continue
+        # Keep only plausible candidates in the public archive. General health RSS is noisy.
+        if publishers and result.decision == "uncertain" and any(
+                r.startswith(("tidak menyebut MBG", "tidak ada indikasi")) for r in result.reasons):
+            continue
+        if publishers:
+            provenance.pop("listing_url", None)
+        store.ingest({"title": article.title, "url": article.url, "source_url": article.url,
                       "summary": article.summary, "published": published.isoformat(),
                       "publisher": article.publisher or source.publisher, "image_url": article.image_url,
                       "image_provenance": article.image_provenance, "observed_at": now.isoformat(),
-                      "collected_at": now.isoformat(), **provenance}
-            known = store.db.execute("SELECT 1 FROM articles WHERE canonical_url=?",
-                                     (canonical_url(article.url),)).fetchone()
-            store.ingest(values, source.id)
-            stats["new"] += 0 if known else 1
-    # Classification is stored by refresh() from the stored text only, so a second sighting with a slightly
-    # different title cannot flip the stored decision back and forth between runs.
-    stats.update(refresh(store, blocklist))
+                      "collected_at": now.isoformat(), **provenance}, source.id)
+        stats["new"] += 1
+    stats.update(refresh(store, blocklist, ai=ai))
+    stats["retracted"] += removed
     return stats
 
 
-def refresh(store, blocklist=None):
-    """Re-screen stored rows with the current rules and apply the automatic publication policy.
+def _hybrid(store, row, article, result, ai, counts):
+    # Gemini may veto a plausible report. It can never override scope, privacy or a denial.
+    signature = fingerprint(article)
+    verdict = row.get("ai_verdict") if row.get("ai_fingerprint") == signature else None
+    if verdict:
+        counts["ai_cached"] += 1
+    else:
+        verdict = ai.classify(article)
+        if verdict:
+            store.set_fields(row["id"], ai_fingerprint=signature, ai_verdict=verdict)
+    if verdict == "relevant":
+        return result
+    if verdict is None:
+        counts["fallback"] += 1
+        if strict_fallback(article):
+            return result
+    return replace(result, decision="uncertain", reasons=("bukti belum cukup untuk publikasi otomatis",))
 
-    Re-screening every run means a rule change applies to older rows too, including retracting an
-    automatic approval that the stricter rules no longer support.
-    """
+
+def refresh(store, blocklist=None, *, ai=None):
+    """Reapply local rules even on cached AI decisions and retract contradicted reports."""
     blocklist = blocklist or Blocklist()
-    counts = {"auto_approved": 0, "blocked": 0, "retracted": 0}
-    for row in store.rows():
+    counts = {"auto_approved": 0, "blocked": 0, "retracted": 0, "ai_cached": 0, "fallback": 0}
+    denials = set()
+    for row in sorted(store.rows(), key=lambda r: r.get("published") or "", reverse=True):
+        article = Article(row["title"] or "", row["url"] or "", row["summary"] or "")
         status = row.get("review_status")
-        result = classify(Article(row.get("title") or "", row.get("url") or "", row.get("summary") or ""))
-        if row.get("discovery_method") == MANUAL:
-            # A curator decided on this record; only the display location is derived from its title.
+        if is_correction(article):
+            denials.add(row["id"])
+        if row.get("withdrawn"):
+            continue
+        result = classify(article)
+        if row.get("discovery_method") == MANUAL and ai is None:
             store.set_fields(row["id"], location_region=result.region, location_district=result.district,
                              location_label=result.location_label)
             if blocklist.blocks(row):
                 counts["blocked"] += 1
             continue
+        blocked = blocklist.blocks(row)
+        if result.decision == "relevant" and ai is not None and not blocked:
+            result = _hybrid(store, row, article, result, ai, counts)
         store.classify(row["id"], result.decision, result.evidence, reasons=result.reasons)
-        fields = {"location_region": result.region, "location_district": result.district,
-                  "location_label": result.location_label}
-        if result.decision == "relevant":
-            fields["incident_status"] = result.incident_status
+        fields = dict(location_region=result.region, location_district=result.district,
+                      location_label=result.location_label)
         new = status
-        if result.decision == "relevant" and status in ("unreviewed", "auto_approved", "blocked", None):
-            new = "blocked" if blocklist.blocks(row) else "auto_approved"
-        elif result.decision != "relevant" and status == "auto_approved":
+        if result.decision == "relevant" and status != "rejected":
+            fields["incident_status"] = result.incident_status
+            new = "blocked" if blocked else "auto_approved"
+        elif status in ("auto_approved", "approved"):
             new = "unreviewed"
+        if status in ("auto_approved", "approved") and new not in ("auto_approved", "approved"):
             counts["retracted"] += 1
-        if new != status:
-            fields["review_status"] = new
-        store.set_fields(row["id"], **fields)
-        if new == "auto_approved":
-            counts["auto_approved"] += 1
-        elif new == "blocked":
+        if new == "blocked":
             counts["blocked"] += 1
+        store.set_fields(row["id"], review_status=new, **fields)
     counts["incident_keys_assigned"] = assign_incident_keys(store)
+    counts["retracted"] += withdraw_denied(store, denials)
+    counts["auto_approved"] = sum(r["review_status"] == "auto_approved" for r in store.rows(approved_only=True))
     return counts
-
-
-def _slug(value):
-    return re.sub(r"[^a-z0-9]+", "-", (value or "").lower()).strip("-") or "lokasi"
-
-
-def _regions_match(region, regions):
-    if not region or not regions:
-        return True
-    bandung = {"Bandung", "Kota Bandung", "Kabupaten Bandung"}
-    if region == "Bandung":
-        return bool(regions & bandung)
-    return region in regions or ("Bandung" in regions and region in bandung)
-
-
-def assign_incident_keys(store, window=INCIDENT_WINDOW):
-    """Group published articles about the same incident: same place, published within a few days.
-
-    Keys are assigned once and never rewritten, so a card does not jump between incidents across runs.
-    """
-    rows = [r for r in store.rows(approved_only=True) if r.get("decision") == "relevant" and _published(r.get("published"))]
-    clusters = {}
-
-    def add(key, row):
-        cluster = clusters.setdefault(key, {"dates": [], "districts": set(), "regions": set()})
-        cluster["dates"].append(_published(row["published"]))
-        if row.get("location_district"):
-            cluster["districts"].add(row["location_district"])
-        if row.get("location_region"):
-            cluster["regions"].add(row["location_region"])
-
-    for row in rows:
-        if row.get("incident_key"):
-            add(row["incident_key"], row)
-    assigned = 0
-    pending = sorted((r for r in rows if not r.get("incident_key")), key=lambda r: (_published(r["published"]), r["id"]))
-    for row in pending:
-        place = row.get("location_district") or row.get("location_region")
-        if not place:
-            continue
-        when = _published(row["published"])
-        best = None
-        for key, cluster in clusters.items():
-            gap = min(abs(when - d) for d in cluster["dates"])
-            if gap > window:
-                continue
-            district = row.get("location_district")
-            if district and cluster["districts"] and district not in cluster["districts"]:
-                continue
-            if not district and len(cluster["districts"]) > 1:
-                continue
-            if not _regions_match(row.get("location_region"), cluster["regions"]):
-                continue
-            if best is None or gap < best[0]:
-                best = (gap, key)
-        if best:
-            key = best[1]
-        else:
-            base = f"{_slug(place)}-{when.astimezone(WIB):%Y%m%d}"
-            key, n = base, 2
-            while key in clusters:
-                key, n = f"{base}-{n}", n + 1
-        store.set_fields(row["id"], incident_key=key)
-        row["incident_key"] = key
-        add(key, row)
-        assigned += 1
-    return assigned

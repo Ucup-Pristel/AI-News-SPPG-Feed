@@ -19,6 +19,6 @@ def test_database_idempotency_approval_and_contract(tmp_path):
     store.approve(article_id)
     export(store, tmp_path / 'approved.json')
     item = json.loads((tmp_path / 'approved.json').read_text())['articles'][0]
-    assert item['sppg_candidate_id'] is None
-    assert item['latitude'] is None and item['longitude'] is None
+    assert item['id'] == article_id
+    assert not {'sppg_candidate_id', 'latitude', 'longitude', 'image_url'} & item.keys()
     store.close()

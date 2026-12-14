@@ -86,12 +86,13 @@ def test_publisher_rss_uses_configured_name_and_unescapes_text():
 def test_monitor_publishes_only_strict_matches_and_groups_incidents(store):
     stats = monitor(store)
     rows = {r["title"]: r for r in store.rows()}
-    assert stats["skipped_old"] == 2  # the fixture answers both Bing queries; the 2025 item is seen twice
+    assert stats["skipped_old"] == 0
     assert stats["irrelevant"] >= 2  # Cirebon and the football story are not stored
     assert not any("Cirebon" in t or "Persib" in t for t in rows)
     assert rows["Cegah Keracunan MBG, Pemkot Bandung Perketat Pengawasan Dapur SPPG"]["review_status"] == "unreviewed"
     approved = {r["title"]: r for r in store.rows(approved_only=True)}
     assert set(approved) == {
+        "Siswa di Bandung Barat Keracunan MBG pada Tahun Lalu",
         "Puluhan Siswa SD di Cipongkor Diduga Keracunan Usai Santap MBG",
         "Korban Keracunan MBG di Cipongkor Bertambah, Sampel Makanan Diperiksa",
         "Sejumlah Siswa dan Guru di Kota Cimahi Diduga Alami Keracunan MBG",
@@ -100,18 +101,18 @@ def test_monitor_publishes_only_strict_matches_and_groups_incidents(store):
     assert all(r["review_status"] == "auto_approved" for r in approved.values())
     cipongkor = {r["incident_key"] for t, r in approved.items() if "Cipongkor" in t}
     assert len(cipongkor) == 1 and cipongkor != {None}
-    assert len({r["incident_key"] for r in approved.values()}) == 3
+    assert len({r["incident_key"] for r in approved.values()}) == 4
     # The same article seen through Bing and the publisher feed is one row with Bing's real publisher name.
     assert sum(1 for r in store.rows() if r["canonical_url"] == "https://news.example/jabar/cipongkor-1") == 1
 
     payload = render(store, NOW)
-    # Newest incident first: the Cipongkor follow-up (05:30 UTC) is newer than Jatinangor (10:00 WIB = 03:00 UTC).
+    # A follow-up does not move the first report back to the top.
     assert [c["location"] for c in payload["articles"]] == [
-        "Cipongkor, Kab. Bandung Barat", "Jatinangor, Kab. Sumedang", "Kota Cimahi"]
-    cipongkor_card = payload["articles"][0]
+        "Jatinangor, Kab. Sumedang", "Cipongkor, Kab. Bandung Barat", "Kota Cimahi", "Kab. Bandung Barat"]
+    cipongkor_card = payload["articles"][1]
     assert cipongkor_card["status"] == "under_investigation"
     assert [s["url"] for s in cipongkor_card["supporting_sources"]] == ["https://news.example/jabar/cipongkor-1"]
-    assert payload["articles"][1]["image_url"] == "https://img.example/jatinangor.jpg"
+    assert all("image_url" not in c for c in payload["articles"])
 
 
 # One incident (Desa Cipeundeuy, Kec. Padalarang) reported over four days, as in the first live crawl. The 13 Sep
@@ -158,11 +159,11 @@ def test_audit_lists_every_screened_item_about_mbg_or_health(store):
     # One entry per sighting (each Bing query finds the same stories), so the counts match status.json,
     # except that items naming neither MBG/SPPG nor a health problem are left out.
     decisions = Counter(item["decision"] for item in audit)
-    assert decisions["relevant"] == stats["relevant"] == 8 and decisions["uncertain"] == stats["uncertain"] == 2
+    assert decisions["relevant"] == stats["relevant"] == 10 and decisions["uncertain"] == stats["uncertain"] == 2
     assert decisions["irrelevant"] == 2 and stats["irrelevant"] == 3
     titles = {item["title"] for item in audit}
     assert "Persib Menang 2-0 di Kandang" not in titles
-    assert "Siswa di Bandung Barat Keracunan MBG pada Tahun Lalu" not in titles  # too old, never screened
+    assert "Siswa di Bandung Barat Keracunan MBG pada Tahun Lalu" in titles
     assert next(item for item in audit if item["url"] == "https://news.example/pencegahan") == {
         "title": "Cegah Keracunan MBG, Pemkot Bandung Perketat Pengawasan Dapur SPPG",
         "url": "https://news.example/pencegahan", "publisher": "Kabar Contoh",

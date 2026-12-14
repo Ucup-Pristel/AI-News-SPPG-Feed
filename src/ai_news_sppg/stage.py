@@ -1,73 +1,74 @@
-import hashlib
-import json
+"""Stage the current validated feed and a text-only Indonesian reader for GitHub Pages."""
+
 import os
 import shutil
 import tempfile
 
-from .publish import validate
+from .publish import read_release
 
-# Minimal human-readable view of the feed. Feed text comes from third-party publishers, so it is only ever
-# inserted with textContent, and links are limited to http(s).
-INDEX = '''<!doctype html>
+# Insert third-party text through textContent only. A stale manifest must never resurrect a removed card.
+INDEX = r'''<!doctype html>
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AI-News SPPG feed</title></head>
-<body><main id="app"><p>Memuat feed...</p></main>
+<title>Laporan MBG Bandung Raya</title>
+<style>
+body { max-width: 44rem; margin: auto; padding: 2rem 1rem; color: #183347; font: 1rem/1.55 system-ui, sans-serif }
+h1 { line-height: 1.2 } ol { padding-left: 1.5rem } li { padding: 1rem 0; border-bottom: 1px solid #d8e0e5 }
+a { color: #005b64; font-weight: 600 } p { margin: .35rem 0 }
+</style></head>
+<body><main><h1>Laporan MBG Bandung Raya</h1>
+<p>Laporan media tentang dugaan keracunan terkait MBG. Laporan ini tidak memastikan penyebabnya.</p>
+<div id="app" aria-live="polite">Memuat laporan…</div></main>
 <script>
 const app = document.querySelector('#app');
-const manifestUrl = new URL('manifest.json', document.baseURI);
-fetch(manifestUrl, { cache: 'no-cache' }).then(r => r.json()).then(async m => {
-  const feed = await fetch(new URL(m.release, manifestUrl)).then(r => r.json());
-  const list = document.createElement('ul');
-  for (const a of feed.articles || []) {
-    const href = String(a.source_url || a.url || '');
-    if (!/^https?:\\/\\//i.test(href)) continue;
+const date = new Intl.DateTimeFormat('id-ID', {dateStyle: 'long', timeZone: 'Asia/Jakarta'});
+const statusLabel = {reported: 'Dilaporkan media', suspected: 'Dugaan', under_investigation: 'Dalam penyelidikan'};
+function link(url, label) {
+  const target = new URL(url);
+  if (!['https:', 'http:'].includes(target.protocol)) throw new Error();
+  const a = document.createElement('a');
+  a.href = target.href; a.target = '_blank'; a.rel = 'noopener noreferrer';
+  a.textContent = label;
+  return a;
+}
+async function load() {
+  const response = await fetch('manifest.json', {cache: 'no-store'});
+  if (!response.ok) throw new Error();
+  const {release, sha256} = await response.json();
+  if (!/^[a-f0-9]{64}$/.test(sha256) || release !== 'releases/' + sha256.slice(0, 16) + '/top5.json') throw new Error();
+  const result = await fetch(release, {cache: 'no-store'});
+  if (!result.ok) throw new Error();
+  const bytes = await result.arrayBuffer();
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  if (Array.from(hash, b => b.toString(16).padStart(2, '0')).join('') !== sha256) throw new Error();
+  const feed = JSON.parse(new TextDecoder().decode(bytes));
+  if (feed.schema_version !== '1.2') throw new Error();
+  const list = document.createElement('ol');
+  for (const card of feed.articles) {
     const item = document.createElement('li');
-    const link = document.createElement('a');
-    link.href = href; link.target = '_blank'; link.rel = 'noopener noreferrer';
-    link.textContent = String(a.title || '');
-    item.append(link, document.createTextNode(' (' + String(a.publisher || '') + ')'));
+    const meta = document.createElement('p');
+    const when = card.incident_date ? 'Kejadian ' + date.format(new Date(card.incident_date))
+                                    : 'Laporan pertama ' + date.format(new Date(card.first_reported));
+    meta.textContent = [when, card.location, statusLabel[card.status]].filter(Boolean).join(' · ');
+    item.append(meta, link(card.source_url, card.title));
+    const source = document.createElement('p');
+    source.textContent = card.publisher + ' · ' + date.format(new Date(card.published));
+    item.append(source);
+    for (const other of card.supporting_sources) {
+      const support = document.createElement('p');
+      support.append('Laporan lain dari ', link(other.url, other.publisher), ' · ', date.format(new Date(other.published)));
+      item.append(support);
+    }
     list.append(item);
   }
-  const empty = document.createElement('p');
-  empty.textContent = 'Belum ada berita yang memenuhi kriteria.';
-  app.replaceChildren(list.childElementCount ? list : empty);
-}).catch(() => { app.textContent = 'Feed gagal dimuat.'; });
+  app.replaceChildren(list.childElementCount ? list : 'Belum ada laporan yang memenuhi kriteria.');
+}
+load().catch(() => { app.textContent = 'Laporan gagal dimuat. Silakan coba lagi.'; });
 </script></body></html>
 '''.encode()
 
 
-def _check(root):
-    with open(os.path.join(root, "manifest.json"), encoding="utf-8") as f:
-        manifest = json.load(f)
-    release = manifest.get("release")
-    if set(manifest) != {"release", "sha256"} or not isinstance(release, str) or not release.startswith("releases/"):
-        raise ValueError("invalid manifest")
-    path = os.path.join(root, release)
-    with open(path, "rb") as f:
-        data = f.read()
-    if hashlib.sha256(data).hexdigest() != manifest["sha256"]:
-        raise ValueError("invalid manifest")
-    validate(json.loads(data))
-    return manifest
-
-
-def _releases(root):
-    """Every intact older release. Clients may still hold a manifest that points to one of them."""
-    base = os.path.join(root, "releases")
-    for name in sorted(os.listdir(base)) if os.path.isdir(base) else ():
-        path = os.path.join(base, name, "top5.json")
-        if not os.path.isfile(path) or hashlib.sha256(open(path, "rb").read()).hexdigest()[:16] != name:
-            continue
-        try:
-            validate(json.load(open(path, encoding="utf-8")))
-        except (ValueError, KeyError, TypeError):
-            continue
-        yield f"releases/{name}/top5.json"
-
-
 def _make_public(root):
-    """Folders 0755 and files 0644, whatever the umask. GitHub Pages rejects an artifact that others cannot
-    read (deployment_perms_error), and the staging folder from TemporaryDirectory starts as 0700."""
+    """GitHub Pages needs world-readable artifacts even when staged with a restrictive umask."""
     os.chmod(root, 0o755)
     for directory, folders, files in os.walk(root):
         for name in folders:
@@ -76,20 +77,22 @@ def _make_public(root):
             os.chmod(os.path.join(directory, name), 0o644)
 
 
-def stage(source, output):
-    parent = os.path.dirname(os.path.abspath(output)) or "."
+def stage(source, output, publishers=None):
+    output = os.path.abspath(output)
+    parent = os.path.dirname(output)
     os.makedirs(parent, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=parent) as temp:
-        manifest = _check(source)
-        for release in sorted(set(_releases(source)) | {manifest["release"]}):
-            os.makedirs(os.path.dirname(os.path.join(temp, release)), exist_ok=True)
-            shutil.copyfile(os.path.join(source, release), os.path.join(temp, release))
-        shutil.copyfile(os.path.join(source, "manifest.json"), os.path.join(temp, "manifest.json"))
+        # The working archive can include withdrawn articles. Never stage it wholesale.
+        manifest, _ = read_release(source, publishers)
+        release = manifest["release"]
+        os.makedirs(os.path.dirname(os.path.join(temp, release)), exist_ok=True)
+        for path in (release, "manifest.json"):
+            shutil.copyfile(os.path.join(source, path), os.path.join(temp, path))
         for name, data in (("index.html", INDEX), (".nojekyll", b"")):
             with open(os.path.join(temp, name), "wb") as f:
                 f.write(data)
         _make_public(temp)
-        _check(temp)
+        read_release(temp, publishers)
         backup = output + ".old"
         if os.path.exists(backup):
             shutil.rmtree(backup)

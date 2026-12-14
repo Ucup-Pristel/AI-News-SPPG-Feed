@@ -36,7 +36,7 @@ def test_publish_keeps_release_when_only_the_timestamp_changes(tmp_path):
     store.close()
 
 
-def test_stage_serves_every_intact_release_and_escapes_feed_text(tmp_path):
+def test_stage_only_serves_current_release_and_escapes_feed_text(tmp_path):
     store = Store(str(tmp_path / "db.sqlite3"))
     seed(store, '<img src=x onerror=alert(1)> Siswa di Kota Cimahi keracunan MBG')
     site = tmp_path / "site"
@@ -47,7 +47,8 @@ def test_stage_serves_every_intact_release_and_escapes_feed_text(tmp_path):
     (site / "releases" / "broken" / "top5.json").write_text("{}")
     out = tmp_path / "_site"
     stage(str(site), str(out))
-    assert sorted(p.name for p in (out / "releases").iterdir()) == sorted([old, new])
+    assert [p.name for p in (out / "releases").iterdir()] == [new]
+    assert (site / "releases" / old / "top5.json").is_file()
     assert json.loads((out / "manifest.json").read_text())["release"] == f"releases/{new}/top5.json"
     assert b"innerHTML" not in INDEX and b"textContent" in INDEX
     store.close()
@@ -111,7 +112,7 @@ def test_doctor_accepts_the_production_config(capsys):
     assert main(["doctor", "--sources", str(ROOT / "config/sources.json"), "--blocklist", str(ROOT / "config/blocklist.json")]) == 0
     report = json.loads(capsys.readouterr().out)
     assert report["ok"] is True
-    assert set(report["sources"]["enabled"]) == {"bing-news", "antara-jabar", "detik-jabar", "tribun-jabar"}
+    assert set(report["sources"]["enabled"]) == {"bing-news", "antara-jabar", "detik-jabar", "tribun-jabar", "google-news"}
 
 
 def test_doctor_flags_a_broken_blocklist(tmp_path, capsys):

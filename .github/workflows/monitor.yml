@@ -2,8 +2,8 @@ name: Monitor berita MBG Bandung Raya
 
 on:
   schedule:
-    # Every 3 hours (UTC). Minute 17 avoids the top-of-the-hour queue.
-    - cron: "17 */3 * * *"
+    # Every hour (UTC). Minute 17 avoids the top-of-the-hour queue.
+    - cron: "17 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -34,6 +34,8 @@ jobs:
           scripts/state-branch.sh checkout state
 
       - name: Crawl, klasifikasi, dan terbitkan feed
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: scripts/run-monitor.sh state _site
 
       - name: Simpan state ke branch data
@@ -61,7 +63,7 @@ jobs:
           failed = [s["id"] for s in status["sources"] if not s["ok"]]
           if failed:
               print("::warning::Sumber gagal diakses: " + ", ".join(failed))
-          if status["sources"] and len(failed) == len(status["sources"]):
+          if status["health"] == "offline":
               print("::error::Semua sumber berita gagal diakses")
               sys.exit(1)
           PY
