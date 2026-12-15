@@ -1,26 +1,26 @@
 {
- "checked_at": "2026-12-15T03:05:22.252939+00:00",
+ "checked_at": "2026-12-15T04:05:29.581587+00:00",
  "counts": {
   "ai_cached": 0,
   "auto_approved": 5,
   "blocked": 0,
   "displayed": 2,
   "fallback": 5,
-  "found": 480,
+  "found": 189,
   "incident_keys_assigned": 0,
   "irrelevant": 4,
   "new": 0,
   "publishable_incidents": 2,
-  "relevant": 4,
+  "relevant": 5,
   "retracted": 0,
   "skipped_future": 0,
   "skipped_old": 0,
-  "skipped_policy": 472,
+  "skipped_policy": 180,
   "skipped_undated": 0,
   "uncertain": 0,
   "updated": 0
  },
- "duration_seconds": 30.39,
+ "duration_seconds": 122.94,
  "gemini": {
   "available": false,
   "capped": 0,
@@ -34,7 +34,7 @@
   "total_tokens": 0
  },
  "health": "partial",
- "last_success_at": "2026-12-15T03:05:22.252939+00:00",
+ "last_success_at": "2026-12-15T04:05:29.581587+00:00",
  "release_sha256": "70d975027be837e91ee494ff5c951f1df5a95a2a83ef72dca0f54e1bb13f4f42",
  "schema_version": "1.2",
  "sources": [
@@ -58,10 +58,10 @@
   },
   {
    "errors": [],
-   "failed_requests": 1,
+   "failed_requests": 0,
    "id": "tribun-jabar",
-   "items": 0,
-   "ok": false,
+   "items": 20,
+   "ok": true,
    "publisher": "Tribun Jabar",
    "requests": 1
   },
@@ -69,17 +69,17 @@
    "errors": [],
    "failed_requests": 0,
    "id": "bing-news",
-   "items": 48,
+   "items": 49,
    "ok": true,
    "publisher": "Bing News",
    "requests": 6
   },
   {
    "errors": [],
-   "failed_requests": 0,
+   "failed_requests": 4,
    "id": "google-news",
-   "items": 312,
-   "ok": true,
+   "items": 0,
+   "ok": false,
    "publisher": "Google News",
    "requests": 4
   }
