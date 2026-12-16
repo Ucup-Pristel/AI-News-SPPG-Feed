@@ -1,5 +1,5 @@
 {
- "checked_at": "2026-12-16T06:05:27.726202+00:00",
+ "checked_at": "2026-12-16T07:05:32.797138+00:00",
  "counts": {
   "ai_cached": 0,
   "auto_approved": 5,
@@ -20,7 +20,7 @@
   "uncertain": 0,
   "updated": 0
  },
- "duration_seconds": 27.2,
+ "duration_seconds": 27.01,
  "gemini": {
   "available": false,
   "capped": 0,
@@ -34,7 +34,7 @@
   "total_tokens": 0
  },
  "health": "healthy",
- "last_success_at": "2026-12-16T06:05:27.726202+00:00",
+ "last_success_at": "2026-12-16T07:05:32.797138+00:00",
  "release_sha256": "70d975027be837e91ee494ff5c951f1df5a95a2a83ef72dca0f54e1bb13f4f42",
  "schema_version": "1.2",
  "sources": [
