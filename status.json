@@ -1,12 +1,12 @@
 {
- "checked_at": "2026-12-16T04:05:19.802152+00:00",
+ "checked_at": "2026-12-16T05:05:24.417191+00:00",
  "counts": {
   "ai_cached": 0,
   "auto_approved": 5,
   "blocked": 0,
   "displayed": 2,
   "fallback": 5,
-  "found": 479,
+  "found": 483,
   "incident_keys_assigned": 0,
   "irrelevant": 4,
   "new": 0,
@@ -15,12 +15,12 @@
   "retracted": 0,
   "skipped_future": 0,
   "skipped_old": 0,
-  "skipped_policy": 470,
+  "skipped_policy": 474,
   "skipped_undated": 0,
   "uncertain": 0,
   "updated": 0
  },
- "duration_seconds": 28.67,
+ "duration_seconds": 30.22,
  "gemini": {
   "available": false,
   "capped": 0,
@@ -34,7 +34,7 @@
   "total_tokens": 0
  },
  "health": "partial",
- "last_success_at": "2026-12-16T04:05:19.802152+00:00",
+ "last_success_at": "2026-12-16T05:05:24.417191+00:00",
  "release_sha256": "70d975027be837e91ee494ff5c951f1df5a95a2a83ef72dca0f54e1bb13f4f42",
  "schema_version": "1.2",
  "sources": [
@@ -78,7 +78,7 @@
    "errors": [],
    "failed_requests": 0,
    "id": "google-news",
-   "items": 311,
+   "items": 315,
    "ok": true,
    "publisher": "Google News",
    "requests": 4
