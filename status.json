@@ -1,5 +1,5 @@
 {
- "checked_at": "2026-12-17T03:05:21.923146+00:00",
+ "checked_at": "2026-12-17T03:17:59.602577+00:00",
  "counts": {
   "ai_cached": 0,
   "auto_approved": 5,
@@ -20,7 +20,7 @@
   "uncertain": 0,
   "updated": 0
  },
- "duration_seconds": 29.22,
+ "duration_seconds": 29.26,
  "gemini": {
   "available": false,
   "capped": 0,
@@ -34,7 +34,7 @@
   "total_tokens": 0
  },
  "health": "partial",
- "last_success_at": "2026-12-17T03:05:21.923146+00:00",
+ "last_success_at": "2026-12-17T03:17:59.602577+00:00",
  "release_sha256": "70d975027be837e91ee494ff5c951f1df5a95a2a83ef72dca0f54e1bb13f4f42",
  "schema_version": "1.2",
  "sources": [
@@ -69,7 +69,7 @@
    "errors": [],
    "failed_requests": 0,
    "id": "bing-news",
-   "items": 47,
+   "items": 48,
    "ok": true,
    "publisher": "Bing News",
    "requests": 6
@@ -78,7 +78,7 @@
    "errors": [],
    "failed_requests": 0,
    "id": "google-news",
-   "items": 313,
+   "items": 312,
    "ok": true,
    "publisher": "Google News",
    "requests": 4
