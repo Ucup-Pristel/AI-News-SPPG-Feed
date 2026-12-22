@@ -1,26 +1,26 @@
 {
- "checked_at": "2026-12-22T09:05:21.911735+00:00",
+ "checked_at": "2026-12-22T10:05:24.099476+00:00",
  "counts": {
   "ai_cached": 0,
   "auto_approved": 5,
   "blocked": 0,
   "displayed": 2,
   "fallback": 5,
-  "found": 479,
+  "found": 481,
   "incident_keys_assigned": 0,
-  "irrelevant": 1,
+  "irrelevant": 3,
   "new": 0,
   "publishable_incidents": 2,
-  "relevant": 2,
+  "relevant": 6,
   "retracted": 0,
   "skipped_future": 0,
   "skipped_old": 0,
-  "skipped_policy": 476,
+  "skipped_policy": 472,
   "skipped_undated": 0,
   "uncertain": 0,
   "updated": 0
  },
- "duration_seconds": 29.51,
+ "duration_seconds": 30.81,
  "gemini": {
   "available": false,
   "capped": 0,
@@ -34,7 +34,7 @@
   "total_tokens": 0
  },
  "health": "partial",
- "last_success_at": "2026-12-22T09:05:21.911735+00:00",
+ "last_success_at": "2026-12-22T10:05:24.099476+00:00",
  "release_sha256": "70d975027be837e91ee494ff5c951f1df5a95a2a83ef72dca0f54e1bb13f4f42",
  "schema_version": "1.2",
  "sources": [
@@ -69,7 +69,7 @@
    "errors": [],
    "failed_requests": 0,
    "id": "bing-news",
-   "items": 56,
+   "items": 58,
    "ok": true,
    "publisher": "Bing News",
    "requests": 6
